@@ -8,7 +8,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.math.roundToInt
 
-enum class ThemeChoice { SYSTEM, LIGHT, DARK }
+// Stored by name: LIGHT is the Calm look and DARK the Night look.
+enum class ThemeChoice(val label: String) { SYSTEM("Auto"), LIGHT("Calm"), DARK("Night"), BOLD("Bold") }
 
 data class Settings(
     val stepGoal: Int = 9000,

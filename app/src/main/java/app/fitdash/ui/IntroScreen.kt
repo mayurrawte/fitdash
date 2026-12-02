@@ -1,6 +1,15 @@
 package app.fitdash.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import app.fitdash.settings.ThemeChoice
+import app.fitdash.ui.theme.BOLD
+import app.fitdash.ui.theme.DARK
+import app.fitdash.ui.theme.LOOK
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,10 +47,17 @@ private val SLIDES = listOf(
     Triple(NavIcons.heart, "Private by design", "No account, no ads and no internet access. Your data stays on this phone."),
 )
 
-// Shown once after the name step: what fitdash does, then how much of it to show.
+private val LOOKS = listOf(
+    Triple(ThemeChoice.LIGHT, LOOK, "Cream paper and soft cards, like a morning journal."),
+    Triple(ThemeChoice.DARK, DARK, "Near-black with one calm accent. Easy on the eyes at night."),
+    Triple(ThemeChoice.BOLD, BOLD, "Big colour blocks and big numbers, readable at a glance."),
+    Triple(ThemeChoice.SYSTEM, LOOK, "Calm by day, Night when your phone is in dark mode."),
+)
+
+// Shown once after the name step: what fitdash does, which look to wear, then how much of it to show.
 @Composable
-fun IntroScreen(onDone: (focus: Boolean) -> Unit) {
-    val pager = rememberPagerState { SLIDES.size + 1 }
+fun IntroScreen(look: ThemeChoice, onLook: (ThemeChoice) -> Unit, onDone: (focus: Boolean) -> Unit) {
+    val pager = rememberPagerState { SLIDES.size + 2 }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().background(Palette.Background).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalPager(pager, Modifier.weight(1f)) { page ->
@@ -53,6 +69,29 @@ fun IntroScreen(onDone: (focus: Boolean) -> Unit) {
                     }
                     Text(title, style = Type.title, color = Palette.Text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 32.dp))
                     Text(body, style = Type.body, color = Palette.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+                } else if (page == SLIDES.size) {
+                    // Picking a look recolours the whole app at once, so the choice previews itself.
+                    Text("Pick your look", style = Type.title, color = Palette.Text, textAlign = TextAlign.Center)
+                    LOOKS.forEach { (choice, tokens, line) ->
+                        val on = choice == look
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(18.dp)).background(Palette.Card)
+                                .border(if (on) 2.dp else 1.dp, if (on) Palette.Text else Palette.Divider, RoundedCornerShape(18.dp))
+                                .selectable(on, role = Role.RadioButton) { onLook(choice) }.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                                listOf(tokens.bgBottom, tokens.accent, tokens.orb2).forEach { c ->
+                                    Box(Modifier.size(22.dp).clip(CircleShape).background(c).border(1.dp, Palette.Divider, CircleShape))
+                                }
+                            }
+                            Column(Modifier.padding(start = 14.dp)) {
+                                Text(choice.label, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = Palette.Text)
+                                Text(line, style = Type.small, color = Palette.Muted)
+                            }
+                        }
+                    }
+                    Text("You can change this in Settings.", style = Type.small, color = Palette.Faint, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
                 } else {
                     Text("How much do you want to see?", style = Type.title, color = Palette.Text, textAlign = TextAlign.Center)
                     Button(
@@ -68,10 +107,12 @@ fun IntroScreen(onDone: (focus: Boolean) -> Unit) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(SLIDES.size + 1) { i -> Box(Modifier.size(7.dp).clip(CircleShape).background(if (i == pager.currentPage) Palette.Accent else Palette.Divider)) }
+            repeat(SLIDES.size + 2) { i -> Box(Modifier.size(7.dp).clip(CircleShape).background(if (i == pager.currentPage) Palette.Accent else Palette.Divider)) }
         }
-        if (pager.currentPage < SLIDES.size) Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = { scope.launch { pager.animateScrollToPage(SLIDES.size) } }) { Text("Skip", color = Palette.Muted) }
+        if (pager.currentPage <= SLIDES.size) Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextButton(onClick = { scope.launch { pager.animateScrollToPage(SLIDES.size) } }, enabled = pager.currentPage < SLIDES.size) {
+                if (pager.currentPage < SLIDES.size) Text("Skip", color = Palette.Muted)
+            }
             TextButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }) { Text("Next", color = Palette.Accent) }
         }
     }

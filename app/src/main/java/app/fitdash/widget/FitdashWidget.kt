@@ -48,10 +48,8 @@ import app.fitdash.settings.SettingsStore
 import app.fitdash.ui.formatDuration
 import app.fitdash.ui.morningReadout
 import app.fitdash.ui.formatSteps
-import app.fitdash.ui.theme.DARK
-import app.fitdash.ui.theme.LOOK
 import app.fitdash.ui.theme.ThemeTokens
-import app.fitdash.ui.theme.resolveDark
+import app.fitdash.ui.theme.themeTokens
 import app.fitdash.ui.theme.scoreColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -85,7 +83,7 @@ class FitdashWidget : GlanceAppWidget() {
             }
         }
         val systemDark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        provideContent { WidgetContent(if (resolveDark(settings.theme, systemDark)) DARK else LOOK, data, settings.showSuggestions) }
+        provideContent { WidgetContent(themeTokens(settings.theme, systemDark), data, settings.showSuggestions) }
     }
 }
 

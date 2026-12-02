@@ -212,7 +212,7 @@ fun SettingsSheet(
                 }
             }
             item { Label("FEEL") }
-            item { SegmentedControl(listOf("System", "Light", "Dark"), settings.theme.ordinal, { i ->
+            item { SegmentedControl(ThemeChoice.entries.map { it.label }, settings.theme.ordinal, { i ->
                 store.update { it.copy(theme = ThemeChoice.entries[i]) }
                 scope.launch { FitdashWidget().updateAll(context.applicationContext) }
             }) }

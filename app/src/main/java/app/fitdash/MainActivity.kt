@@ -69,6 +69,7 @@ import app.fitdash.ui.theme.FitdashTheme
 import app.fitdash.ui.theme.LocalTheme
 import app.fitdash.ui.theme.Palette
 import app.fitdash.ui.theme.resolveDark
+import app.fitdash.ui.theme.themeTokens
 import androidx.compose.runtime.CompositionLocalProvider
 import app.fitdash.ui.theme.LocalReduceMotion
 import app.fitdash.ui.LocalPrefs
@@ -115,7 +116,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(settings.theme) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     splashScreen.setSplashScreenTheme(when (settings.theme) {
-                        ThemeChoice.LIGHT -> R.style.Theme_Fitdash_Starting_Day
+                        ThemeChoice.LIGHT, ThemeChoice.BOLD -> R.style.Theme_Fitdash_Starting_Day
                         ThemeChoice.DARK -> R.style.Theme_Fitdash_Starting_Night
                         ThemeChoice.SYSTEM -> R.style.Theme_Fitdash_Starting
                     })
@@ -125,7 +126,7 @@ class MainActivity : ComponentActivity() {
                 val bars = if (dark) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
                 (this@MainActivity as ComponentActivity).enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
-            FitdashTheme(dark) {
+            FitdashTheme(dark, themeTokens(settings.theme, isSystemInDarkTheme())) {
                 CompositionLocalProvider(LocalPrefs provides settings, LocalReduceMotion provides (settings.reduceMotion || animationsOff)) { App(store, openPage) }
             }
         }
@@ -182,7 +183,7 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
         if (!settings.nameAsked) {
             NameScreen { name -> store.update { it.copy(name = name, nameAsked = true) } }
         } else if (!settings.introSeen) {
-            IntroScreen { focus -> store.update { it.copy(focus = focus, introSeen = true) } }
+            IntroScreen(settings.theme, { look -> store.update { it.copy(theme = look) } }) { focus -> store.update { it.copy(focus = focus, introSeen = true) } }
         } else {
             when (val s = state) {
                 TodayUiState.Loading -> LoadingScreen(firstRun = true, progressFlow = vm.progress)

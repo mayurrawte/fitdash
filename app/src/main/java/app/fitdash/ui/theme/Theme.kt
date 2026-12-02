@@ -123,8 +123,8 @@ object Space {
 }
 
 @Composable
-fun FitdashTheme(dark: Boolean = false, content: @Composable () -> Unit) {
-    val t = if (dark) DARK else LOOK
+fun FitdashTheme(dark: Boolean = false, tokens: ThemeTokens = if (dark) DARK else LOOK, content: @Composable () -> Unit) {
+    val t = tokens
     val scheme = if (dark) darkColorScheme(primary = t.accent, background = t.bgBottom, surface = t.card, onBackground = t.text, onSurface = t.text)
     else lightColorScheme(primary = t.accent, background = t.bgBottom, surface = t.card, onBackground = t.text, onSurface = t.text)
     CompositionLocalProvider(LocalTheme provides t) {
