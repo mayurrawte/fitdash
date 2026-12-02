@@ -204,11 +204,11 @@ fun SettingsSheet(
                     }, "After an hour under 250 steps, in your waking hours")
                 }
                 item {
-                    ToggleRow("Morning check", settings.morningAlert && background == BackgroundAccess.GRANTED, { v ->
+                    ToggleRow("Morning summary", settings.morningAlert && background == BackgroundAccess.GRANTED, { v ->
                         store.update { it.copy(morningAlert = v) }
                         if (v && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                         if (v && background != BackgroundAccess.GRANTED) onAskBackground()
-                    }, "When overnight vitals leave your usual range")
+                    }, "Once last night syncs: recovery, sleep and what to do today")
                 }
             }
             item { Label("FEEL") }

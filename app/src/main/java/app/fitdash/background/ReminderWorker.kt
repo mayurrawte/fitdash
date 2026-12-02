@@ -27,7 +27,10 @@ import app.fitdash.metrics.moveDue
 import app.fitdash.metrics.waterDue
 import app.fitdash.metrics.wakingWindow
 import app.fitdash.settings.SettingsStore
+import app.fitdash.metrics.ReadinessResult
+import app.fitdash.ui.formatDuration
 import app.fitdash.ui.formatNumber
+import app.fitdash.ui.suggestionText
 import app.fitdash.ui.formatTempDelta
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -46,7 +49,7 @@ private const val MORNING_ID = 3
 private const val ACTION_ADD_WATER = "app.fitdash.ADD_WATER"
 
 // Every hour in the waking day: a water reminder when behind pace, and a move nudge after a still hour.
-// The morning vitals check runs first, once a day from 6 to 11 AM, on a fresh read since the cache may predate the night.
+// The morning summary runs first, once a day from 6 to 11 AM after last night syncs, on a fresh read since the cache may predate the night.
 // Water falls back to the cached snapshot without background access; the move nudge needs live steps, so it waits for access.
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -74,13 +77,21 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     cached = fresh
                     val data = buildToday(fresh, now)
                     val readings = morningAlert(data.vitals, data.heart, data.series, data.date)
-                    if (readings.isNotEmpty()) {
-                        Reminders.notify(applicationContext, MORNING_ID, "Overnight vitals outside your range", readings.joinToString(" · ") {
+                    val sleep = data.sleep
+                    // Waits for the watch to sync last night; 10 AM is the last try.
+                    if (sleep != null || now.hour >= 10) {
+                        val score = (data.readiness as? ReadinessResult.Ready)?.score
+                        val title = listOfNotNull(score?.let { "Recovery $it" }, sleep?.let { "slept ${formatDuration(it.asleep)}" }).joinToString(" · ")
+                        val vitals = readings.joinToString(" · ") {
                             val f = settings.fahrenheit && it.kind == MetricKind.SKIN_TEMP
                             "${it.label} ${if (f) formatTempDelta(it.value, true) else formatNumber(it.value)} ${if (f) "°F" else it.unit}"
-                        })
+                        }
+                        val text = listOfNotNull(data.suggestions.firstOrNull()?.let(::suggestionText), vitals.ifEmpty { null }?.let { "Outside your usual range: $it." }).joinToString(" ")
+                        if (title.isNotEmpty() || vitals.isNotEmpty()) {
+                            Reminders.notify(applicationContext, MORNING_ID, title.ifEmpty { "Overnight vitals outside your range" }.replaceFirstChar { it.uppercase() }, text.ifEmpty { "Open fitdash for today's numbers." })
+                        }
+                        sent.edit().putLong("morning", now.toInstant().toEpochMilli()).apply()
                     }
-                    sent.edit().putLong("morning", now.toInstant().toEpochMilli()).apply()
                 }
             }
             val window = wakingWindow(cached?.sleep.orEmpty(), now, settings.sleepHours)
@@ -155,7 +166,7 @@ object Reminders {
         val (channel, name) = when (id) {
             WATER_ID -> "water" to "Water reminders"
             MOVE_ID -> "move" to "Move nudges"
-            MORNING_ID -> "morning" to "Overnight vitals"
+            MORNING_ID -> "morning" to "Morning summary"
             else -> CHANNEL to "Reminders"
         }
         manager.createNotificationChannel(NotificationChannel(channel, name, NotificationManager.IMPORTANCE_DEFAULT))
