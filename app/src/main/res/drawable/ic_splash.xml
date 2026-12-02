@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash icon: the launcher icon on its own disc, so it reads on the light and the dark splash grounds. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M54,54 m-36,0 a36,36 0 1,0 72,0 a36,36 0 1,0 -72,0" android:fillColor="#FF2D3A6B" />
+    <path android:pathData="M33,60 C41,60 43,44 54,44 S67,60 75,60" android:strokeColor="#FFF6F1E8" android:strokeWidth="6" android:strokeLineCap="round" />
+    <path android:pathData="M54,69 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" android:fillColor="#FFF2B27C" />
+</vector>
