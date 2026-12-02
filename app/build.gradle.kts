@@ -82,6 +82,7 @@ dependencies {
     implementation(libs.work.runtime)
     debugImplementation("com.anthropic:anthropic-java:3.3.0")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    implementation("com.android.billingclient:billing:7.1.1")
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

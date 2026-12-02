@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import app.fitdash.ui.PaywallSheet
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -122,6 +123,7 @@ fun SettingsSheet(
     val scope = rememberCoroutineScope()
     var exporting by remember { mutableStateOf<String?>(null) }
     var showInfo by remember { mutableStateOf(false) }
+    var showPremium by remember { mutableStateOf(false) }
     var showHeight by remember { mutableStateOf(false) }
     var showName by remember { mutableStateOf(false) }
     var showBedtime by remember { mutableStateOf(false) }
@@ -132,6 +134,10 @@ fun SettingsSheet(
         containerColor = LocalTheme.current.bgMid,
     ) {
         LazyColumn(contentPadding = PaddingValues(bottom = Space.xxl), verticalArrangement = Arrangement.spacedBy(Space.l)) {
+            // Debug builds only until the AI brief has a server to run on in release.
+            if (BuildConfig.DEBUG) item {
+                RowGroup { ListRow(NavIcons.sparkle, "fitdash Premium", "Morning brief and patterns", onClick = { showPremium = true }) }
+            }
             item {
                 SectionCard("Goals") {
                     Stepper(
@@ -308,6 +314,7 @@ fun SettingsSheet(
         }
     }
     if (showInfo) InfoSheet(sources, onDismiss = { showInfo = false })
+    if (showPremium) PaywallSheet(onDismiss = { showPremium = false })
     if (showName) {
         NameDialog(settings.name, onDismiss = { showName = false }) { name ->
             store.update { it.copy(name = name) }
