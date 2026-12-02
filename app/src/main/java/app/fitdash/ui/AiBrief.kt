@@ -1,6 +1,9 @@
 package app.fitdash.ui
 
+import android.content.Context
 import android.util.Log
+import app.fitdash.ui.today.Brief
+import java.time.LocalDate
 import app.fitdash.BuildConfig
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
 import com.anthropic.errors.AnthropicException
@@ -32,4 +35,17 @@ fun fetchBrief(summary: String): String? = try {
 } catch (e: AnthropicException) {
     Log.w("fitdash", "AI brief failed", e)
     null
+}
+
+object BriefStore {
+    fun load(context: Context): Brief? {
+        val prefs = context.getSharedPreferences("brief", Context.MODE_PRIVATE)
+        val text = prefs.getString("text", null) ?: return null
+        return Brief(LocalDate.ofEpochDay(prefs.getLong("date", 0L)), text)
+    }
+
+    fun save(context: Context, brief: Brief) {
+        context.getSharedPreferences("brief", Context.MODE_PRIVATE).edit()
+            .putLong("date", brief.date.toEpochDay()).putString("text", brief.text).apply()
+    }
 }

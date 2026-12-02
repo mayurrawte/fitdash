@@ -6,6 +6,8 @@ import app.fitdash.metrics.TodayData
 import app.fitdash.metrics.Tuning
 import app.fitdash.metrics.asleepDuration
 import app.fitdash.metrics.nightEnding
+import app.fitdash.settings.Tag
+import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -14,7 +16,8 @@ import kotlin.math.roundToInt
 private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
 private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ENGLISH)
 
-fun aiSummary(snapshot: HealthSnapshot, data: TodayData, now: ZonedDateTime): String {
+// `days` trims the table: the AI brief needs a week, the Ask AI share sends everything.
+fun aiSummary(snapshot: HealthSnapshot, data: TodayData, now: ZonedDateTime, days: Int = data.trend.size, tags: Map<LocalDate, Set<Tag>> = emptyMap()): String {
     val zone = now.zone
 
     val recovery = when (val r = data.readiness) {
@@ -28,11 +31,13 @@ fun aiSummary(snapshot: HealthSnapshot, data: TodayData, now: ZonedDateTime): St
     val rhrPart = h?.restingHr?.let { v -> "${v.roundToInt()} bpm" + (h.restingHrBaseline?.let { " (baseline ${it.roundToInt()})" } ?: "") } ?: "no data"
     val steps = data.activity?.let { formatSteps(it.steps) } ?: "no data"
 
-    val rows = data.trend.joinToString("\n") { t ->
+    val trend = data.trend.takeLast(days)
+    val rows = trend.joinToString("\n") { t ->
         val sleepHours = nightEnding(t.date, snapshot.sleep, zone)?.let {
             String.format(Locale.ENGLISH, "%.1f", asleepDuration(it).seconds / 3600.0)
         }
-        listOf(t.date.toString(), t.recovery?.toString(), sleepHours, t.hrv?.roundToInt()?.toString(), t.restingHr?.roundToInt()?.toString(), t.steps?.toString())
+        (listOf(t.date.toString(), t.recovery?.toString(), sleepHours, t.hrv?.roundToInt()?.toString(), t.restingHr?.roundToInt()?.toString(), t.steps?.toString()) +
+            listOfNotNull(tags[t.date]?.joinToString("; ") { it.label.lowercase() }?.takeIf { tags.isNotEmpty() }))
             .joinToString(", ") { it ?: "" }
     }
 
@@ -62,7 +67,7 @@ fun aiSummary(snapshot: HealthSnapshot, data: TodayData, now: ZonedDateTime): St
         )
         append("Fitness (published formulas): " + parts.joinToString(", ") + ".\n")
         append("\n")
-        append("Last ${data.trend.size} days (date, recovery, sleep_hours, hrv_ms, resting_hr, steps):\n")
+        append("Last ${trend.size} days (date, recovery, sleep_hours, hrv_ms, resting_hr, steps${if (tags.isEmpty()) "" else ", tags"}):\n")
         append(rows)
         append("\n")
         if (other.isNotEmpty()) append("\nOther data (latest): $other")

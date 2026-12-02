@@ -213,7 +213,7 @@ fun TodayPage(
                 Column {
                     val written = brief?.text?.takeIf { data.isToday && brief.date == data.date }
                     Text(written ?: readout(data, prefs.phoneOnly), style = Type.body, color = Palette.Text)
-                    if (data.isToday && onBrief != null && written == null) {
+                    if (data.isToday && onBrief != null && written == null && data.sleep != null) {
                         val loading = brief?.loading == true && brief.date == data.date
                         Text(
                             if (loading) "Writing today's brief…" else "Get today's AI brief",

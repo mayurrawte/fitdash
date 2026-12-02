@@ -71,6 +71,9 @@ class TodayViewModel(
     // Where a failed read is reported; the activity passes the Android logger, tests leave it silent.
     private val onReadFailed: (Throwable) -> Unit = {},
     private val writeBrief: (String) -> String? = { null },
+    // Today's brief survives the app being closed, so it is never paid for twice.
+    savedBrief: Brief? = null,
+    private val onBriefWritten: (Brief) -> Unit = {},
     // Last snapshot on disk, shown instantly on a cold start while the fresh read runs.
     private val store: SnapshotStore? = null,
     // After each save, so home-screen widgets redraw from the new cache.
@@ -112,19 +115,24 @@ class TodayViewModel(
     // The part of pendingWater Health Connect has confirmed; a read started after that already includes it.
     private var confirmedWater = 0.0
 
-    private val _brief = MutableStateFlow<Brief?>(null)
+    private val _brief = MutableStateFlow(savedBrief)
     val brief: StateFlow<Brief?> = _brief
 
     fun requestBrief() {
         val ready = _state.value as? TodayUiState.Ready ?: return
         val today = clock().toLocalDate()
         val current = _brief.value
-        if (!ready.data.isToday || (current?.date == today && (current.loading || current.text != null))) return
+        val snapshot = snapshot ?: return
+        // Without last night there is nothing new to say, so no call is made.
+        if (!ready.data.isToday || ready.data.sleep == null || (current?.date == today && (current.loading || current.text != null))) return
         _brief.value = Brief(today, loading = true)
+        val tags = journal?.flow?.value.orEmpty().mapValues { it.value.tags }
+        val input = aiSummary(snapshot, ready.data, clock(), days = 7, tags = tags)
         viewModelScope.launch {
-            val text = withContext(Dispatchers.IO) { writeBrief(ready.aiText) }
-            _brief.value = Brief(today, text)
-            if (text == null) messageChannel.trySend("Couldn't write today's brief")
+            val text = withContext(Dispatchers.IO) { writeBrief(input) }
+            val brief = Brief(today, text)
+            _brief.value = brief
+            if (text == null) messageChannel.trySend("Couldn't write today's brief") else onBriefWritten(brief)
         }
     }
 
