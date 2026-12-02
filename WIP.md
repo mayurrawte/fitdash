@@ -10,6 +10,8 @@ Also done 2–3 Dec night: paywall sheet + Play Billing (`billing/Premium.kt`, `
 
 Later the same night (3be6fd7): the Play build now does Premium for real. It has INTERNET and billing; the GitHub APK still has neither (billing pulled in Google datatransport, which adds INTERNET, so billing is Play-flavour only with stubs in src/github). The Play release `fetchBrief` POSTs the purchase token and summary to https://fitdash-brief.vercel.app/api/brief. Today's "Get today's AI brief" link opens the paywall when not subscribed. Privacy policy (docs/privacy.html, dated 3 Dec) and the Play description are updated for Premium.
 
+3 Dec, 2 AM check: nothing left that can be done without Mayur; tests, debug build and lint pass at 9978edc.
+
 Blocked on Mayur (the auto-mode classifier refused the Vercel deploy and the git push):
 1. Push: `git push -u origin speed` from ~/thepsygeek/fitdash-speed.
 2. Play Console → fitdash → Monetize: set up a Google Payments merchant account (bank and tax details). Then create subscription `premium`: base plans `monthly` ₹99 and `yearly` ₹799; offers ₹49 a month for 12 months and ₹399 for the first year (optional 7-day trial). Add a licence tester.
