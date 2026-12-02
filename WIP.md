@@ -1,5 +1,16 @@
 # WIP — handoff
 
+## 2–3 Dec 2026: premium revamp on branch `speed` (worktree ~/thepsygeek/fitdash-speed), nothing pushed
+
+Goal (Mayur): a full Android competitor to Bevel (iPhone only). Premium at ₹49/month for the first 12 months, then ₹99 (yearly ₹399 first year, then ₹799), honest intro offer. AI brief on Claude Haiku 5.5, used sparingly; deep questions go to the user's own Gemini/ChatGPT through Ask AI. Morning summary notification as the daily trigger (Hooked).
+
+Done on `speed`: speed fixes (weekly full read, per-minute HR), AI brief (debug builds only, key from `anthropic.key` in local.properties, debug-only INTERNET), morning summary notification, Breath icon, three looks (Calm, Night, Bold) chosen on first run with their own fonts, Today per look in Focus, dark status icons on light looks, first-run morning summary page (asks notifications; background read asked once Health Connect is granted, declining turns the summary off), insight of the day, R8 + startup profile (release APK 3.7 MB, checked on emulator in phone-only mode).
+
+Next, in order: training load score (Bevel "strain": 7-day vs 28-day active minutes) on Today; paywall screen + Play Billing (products must be created in Play Console by Mayur: subscription `premium`, base plans monthly ₹99 and yearly ₹799, intro offers ₹49 x12 months and ₹399 first year); Play 512 icon and docs/logo.png; a server for the AI key and purchase check before premium AI can ship in release (release builds are offline and promise "no internet access", so shipping AI changes the privacy copy and Data safety form). Mockups: https://claude.ai/artifact/NjYETTtcKCPPp14ZuajNi1
+
+Emulator note: the `sitekitab` AVD is shared with other sessions; they may switch apps under you.
+
+
 Last updated: 2026-11-12. Released: **v0.10.0** (tag `v0.10.0`, code 11) on GitHub and Play internal testing; Play production is still v0.9.0 (code 10). Site: https://mayurrawte.is-a.dev/fitdash/
 
 ## 12 Nov, later: v0.10.0 released
