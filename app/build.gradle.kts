@@ -51,7 +51,9 @@ android {
         }
         release {
             buildConfigField("String", "ANTHROPIC_KEY", "\"\"")
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
         }
     }
@@ -78,7 +80,8 @@ dependencies {
     implementation(libs.health.connect)
     implementation(libs.glance.appwidget)
     implementation(libs.work.runtime)
-    implementation("com.anthropic:anthropic-java:3.3.0")
+    debugImplementation("com.anthropic:anthropic-java:3.3.0")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
