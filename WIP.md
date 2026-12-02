@@ -6,7 +6,16 @@ Goal (Mayur): a full Android competitor to Bevel (iPhone only). Premium at ₹49
 
 Done on `speed`: speed fixes (weekly full read, per-minute HR), AI brief (debug builds only, key from `anthropic.key` in local.properties, debug-only INTERNET), morning summary notification, Breath icon, three looks (Calm, Night, Bold) chosen on first run with their own fonts, Today per look in Focus, dark status icons on light looks, first-run morning summary page (asks notifications; background read asked once Health Connect is granted, declining turns the summary off), insight of the day, R8 + startup profile (release APK 3.7 MB, checked on emulator in phone-only mode).
 
-Next, in order: training load score (Bevel "strain": 7-day vs 28-day active minutes) on Today; paywall screen + Play Billing (products must be created in Play Console by Mayur: subscription `premium`, base plans monthly ₹99 and yearly ₹799, intro offers ₹49 x12 months and ₹399 first year); Play 512 icon and docs/logo.png; a server for the AI key and purchase check before premium AI can ship in release (release builds are offline and promise "no internet access", so shipping AI changes the privacy copy and Data safety form). Mockups: https://claude.ai/artifact/NjYETTtcKCPPp14ZuajNi1
+Also done 2–3 Dec night: paywall sheet + Play Billing (`billing/Premium.kt`, `ui/PaywallSheet.kt`; Settings entry shows in debug builds only), Play 512 icon, feature graphic and docs/logo.png in the Breath design, and `server/api/brief.ts` (Vercel function: verifies the Play subscription, then calls Haiku 5.5; typechecks, NOT deployed). Training load already existed (Activity page, Fitness.kt), so it was not rebuilt.
+
+Blocked on Mayur:
+1. Play Console: create subscription `premium` with base plans monthly ₹99 and yearly ₹799, intro offers ₹49 x12 months and ₹399 first year (optional 7-day trial). Test with a licence tester.
+2. Decide: premium AI in release means INTERNET permission in release, new privacy copy ("no internet access" slide and listing) and an updated Data safety form.
+3. Deploy `server/` to Vercel with ANTHROPIC_API_KEY and PLAY_SERVICE_ACCOUNT (service account linked in Play Console with financial-data view). Then point the release `fetchBrief` at it with the purchase token, and gate the brief on `Premium.active`.
+4. Decide which existing free features (if any) move behind premium; tag patterns and 180-day history are free today.
+5. Put `anthropic.key=` in local.properties to try the brief in a debug build.
+
+Not checked on a device: the paywall sheet (the shared emulator was in use by another session), the morning summary end to end, the release build with real watch data.
 
 Emulator note: the `sitekitab` AVD is shared with other sessions; they may switch apps under you.
 
