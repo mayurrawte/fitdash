@@ -84,6 +84,7 @@ import app.fitdash.ui.today.Brief
 import app.fitdash.ui.syncStale
 import app.fitdash.ui.workoutLine
 import app.fitdash.ui.workoutTitle
+import app.fitdash.metrics.insightOfDay
 import app.fitdash.ui.components.Bars
 import app.fitdash.ui.components.CountUpText
 import app.fitdash.ui.components.DayTimeline
@@ -383,6 +384,15 @@ fun TodayPage(
                 { m -> NumberTile("HRV", NavIcons.activity, listOf((h?.hrv?.roundToInt()?.toString() ?: "—") to "ms"), m, note = h?.hrv?.let { rangeNote(it, h.hrvRange, Good.HIGHER) }, onClick = metricOpener(MetricRef.Kind(MetricKind.HRV)), description = "HRV details", tint = tint(Tint.WATER)) },
                 { m -> NumberTile("Water", NavIcons.drop, listOf(formatLiters(data.waterLiters) to "L"), m, note = "of ${formatLiters(data.waterGoal)} L", onClick = { onOpen(3) }, description = "Log water", tint = tint(Tint.SAND)) },
             ))
+        }
+        val insight = if (data.isToday) insightOfDay(data.series, data.tagEffects, data.date, data.goals.steps) else null
+        if (insight != null) revealItem("insight", 5) {
+            StripCard(null, null, tint = Tint.SAND) {
+                Column {
+                    Text("INSIGHT OF THE DAY", style = Type.label, color = Palette.Muted)
+                    Text(insight, style = Type.body.copy(fontSize = 15.sp, lineHeight = 22.sp), color = Palette.Text, modifier = Modifier.padding(top = Space.xs))
+                }
+            }
         }
         if (prefs.focus && look === LOOK) revealItem("water", 6) {
             StripCard({ onOpen(3) }, "Log water", tint = Tint.WATER) {
