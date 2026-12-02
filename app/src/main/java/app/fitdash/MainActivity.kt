@@ -60,6 +60,7 @@ import app.fitdash.ui.LoadingScreen
 import app.fitdash.ui.MessageScreen
 import app.fitdash.ui.DemoSource
 import app.fitdash.ui.IntroScreen
+import app.fitdash.ui.today.BackgroundAccess
 import app.fitdash.ui.NameScreen
 import app.fitdash.ui.NoDataScreen
 import app.fitdash.ui.sourceAppName
@@ -172,6 +173,15 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
     LaunchedEffect(vm) { vm.permissionNeeded.collect { askPermissions.launch(vm.permissions) } }
+    // The morning summary needs to read last night in the background; saying no there turns the summary off.
+    val askBackground = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { granted ->
+        if (BACKGROUND_PERMISSION !in granted) store.update { it.copy(morningAlert = false) }
+        vm.load()
+    }
+    val background = (state as? TodayUiState.Ready)?.background
+    LaunchedEffect(background, settings.morningAlert) {
+        if (settings.morningAlert && background == BackgroundAccess.NOT_GRANTED) askBackground.launch(setOf(BACKGROUND_PERMISSION))
+    }
 
     LifecycleResumeEffect(settings.phoneOnly) {
         if (settings.phoneOnly) scope.launch { vm.load(force = PhoneSteps.sample(context.applicationContext, reader)) }
@@ -183,7 +193,7 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
         if (!settings.nameAsked) {
             NameScreen { name -> store.update { it.copy(name = name, nameAsked = true) } }
         } else if (!settings.introSeen) {
-            IntroScreen(settings.theme, { look -> store.update { it.copy(theme = look) } }) { focus -> store.update { it.copy(focus = focus, introSeen = true) } }
+            IntroScreen(settings.theme, { look -> store.update { it.copy(theme = look) } }, { on -> store.update { it.copy(morningAlert = on) } }) { focus -> store.update { it.copy(focus = focus, introSeen = true) } }
         } else {
             when (val s = state) {
                 TodayUiState.Loading -> LoadingScreen(firstRun = true, progressFlow = vm.progress)

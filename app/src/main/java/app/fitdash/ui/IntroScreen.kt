@@ -1,5 +1,9 @@
 package app.fitdash.ui
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.selectable
@@ -54,11 +58,15 @@ private val LOOKS = listOf(
     Triple(ThemeChoice.SYSTEM, LOOK, "Calm by day, Night when your phone is in dark mode."),
 )
 
-// Shown once after the name step: what fitdash does, which look to wear, then how much of it to show.
+// Shown once after the name step: what fitdash does, which look to wear, the morning summary, then how much of it to show.
 @Composable
-fun IntroScreen(look: ThemeChoice, onLook: (ThemeChoice) -> Unit, onDone: (focus: Boolean) -> Unit) {
-    val pager = rememberPagerState { SLIDES.size + 2 }
+fun IntroScreen(look: ThemeChoice, onLook: (ThemeChoice) -> Unit, onMorning: (Boolean) -> Unit, onDone: (focus: Boolean) -> Unit) {
+    val pager = rememberPagerState { SLIDES.size + 3 }
     val scope = rememberCoroutineScope()
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        onMorning(granted)
+        scope.launch { pager.animateScrollToPage(SLIDES.size + 2) }
+    }
     Column(Modifier.fillMaxSize().background(Palette.Background).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         HorizontalPager(pager, Modifier.weight(1f)) { page ->
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -92,6 +100,24 @@ fun IntroScreen(look: ThemeChoice, onLook: (ThemeChoice) -> Unit, onDone: (focus
                         }
                     }
                     Text("You can change this in Settings.", style = Type.small, color = Palette.Faint, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
+                } else if (page == SLIDES.size + 1) {
+                    Box(Modifier.size(96.dp).clip(CircleShape).background(Palette.ChipStrong), contentAlignment = Alignment.Center) {
+                        Icon(NavIcons.sun, null, Modifier.size(40.dp), tint = Palette.Accent)
+                    }
+                    Text("Start the day knowing", style = Type.title, color = Palette.Text, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 32.dp))
+                    Text("Once last night syncs, one quiet note: your recovery, how you slept and what to do today.", style = Type.body, color = Palette.Muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 12.dp))
+                    Button(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            else {
+                                onMorning(true)
+                                scope.launch { pager.animateScrollToPage(SLIDES.size + 2) }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Palette.Accent, contentColor = Palette.OnAccent),
+                    ) { Text("Send me a morning summary") }
+                    TextButton(onClick = { scope.launch { pager.animateScrollToPage(SLIDES.size + 2) } }, modifier = Modifier.padding(top = 8.dp)) { Text("Not now", color = Palette.Muted) }
                 } else {
                     Text("How much do you want to see?", style = Type.title, color = Palette.Text, textAlign = TextAlign.Center)
                     Button(
@@ -107,7 +133,7 @@ fun IntroScreen(look: ThemeChoice, onLook: (ThemeChoice) -> Unit, onDone: (focus
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(SLIDES.size + 2) { i -> Box(Modifier.size(7.dp).clip(CircleShape).background(if (i == pager.currentPage) Palette.Accent else Palette.Divider)) }
+            repeat(SLIDES.size + 3) { i -> Box(Modifier.size(7.dp).clip(CircleShape).background(if (i == pager.currentPage) Palette.Accent else Palette.Divider)) }
         }
         if (pager.currentPage <= SLIDES.size) Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(onClick = { scope.launch { pager.animateScrollToPage(SLIDES.size) } }, enabled = pager.currentPage < SLIDES.size) {

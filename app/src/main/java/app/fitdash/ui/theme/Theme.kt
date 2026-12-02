@@ -3,6 +3,7 @@ package app.fitdash.ui.theme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -156,7 +157,13 @@ fun FitdashTheme(dark: Boolean = false, tokens: ThemeTokens = if (dark) DARK els
         else -> CALM_FONTS
     }
     CompositionLocalProvider(LocalTheme provides t, LocalFonts provides fonts) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        val base = Typography()
+        val typography = base.copy(
+            bodyLarge = base.bodyLarge.copy(fontFamily = fonts.text),
+            bodyMedium = base.bodyMedium.copy(fontFamily = fonts.text),
+            labelLarge = base.labelLarge.copy(fontFamily = fonts.text),
+        )
+        MaterialTheme(colorScheme = scheme, typography = typography, content = content)
     }
 }
 
