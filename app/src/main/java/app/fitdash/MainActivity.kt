@@ -74,6 +74,7 @@ import app.fitdash.ui.theme.LocalReduceMotion
 import app.fitdash.ui.LocalPrefs
 import app.fitdash.ui.today.TodayUiState
 import app.fitdash.ui.today.TodayViewModel
+import app.fitdash.ui.fetchBrief
 
 private const val SPLASH_MAX_MILLIS = 1200L
 private const val SPLASH_EXIT_MILLIS = 500L
@@ -94,7 +95,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         clearShareCache(applicationContext)
         demo = BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)
-        val vm: TodayViewModel by viewModels { viewModelFactory { initializer { TodayViewModel(if (demo) DemoSource else HealthReader(applicationContext), settings = SettingsStore.get(applicationContext).flow, onReadFailed = { Log.w("fitdash", "Health Connect read failed", it) }, store = if (demo) null else SnapshotCache(applicationContext), onCacheSaved = { FitdashWidget().updateAll(applicationContext) }, journal = JournalStore.get(applicationContext)) } } }
+        val vm: TodayViewModel by viewModels { viewModelFactory { initializer { TodayViewModel(if (demo) DemoSource else HealthReader(applicationContext), settings = SettingsStore.get(applicationContext).flow, onReadFailed = { Log.w("fitdash", "Health Connect read failed", it) }, writeBrief = ::fetchBrief, store = if (demo) null else SnapshotCache(applicationContext), onCacheSaved = { FitdashWidget().updateAll(applicationContext) }, journal = JournalStore.get(applicationContext)) } } }
         splash.setKeepOnScreenCondition { vm.state.value == TodayUiState.Loading && SystemClock.uptimeMillis() - splashStart < SPLASH_MAX_MILLIS }
         splash.setOnExitAnimationListener { provider ->
             val view = provider.view
@@ -143,7 +144,7 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
     val context = LocalContext.current
     val vm: TodayViewModel = viewModel {
         TodayViewModel(
-            if (demo) DemoSource else HealthReader(context.applicationContext), settings = store.flow, onReadFailed = { Log.w("fitdash", "Health Connect read failed", it) },
+            if (demo) DemoSource else HealthReader(context.applicationContext), settings = store.flow, onReadFailed = { Log.w("fitdash", "Health Connect read failed", it) }, writeBrief = ::fetchBrief,
             store = if (demo) null else SnapshotCache(context.applicationContext), onCacheSaved = { FitdashWidget().updateAll(context.applicationContext) },
             journal = JournalStore.get(context.applicationContext),
         )
@@ -215,6 +216,8 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
                     s, store,
                     progress = vm.progress,
                     rawSnapshot = vm.rawSnapshot,
+                    brief = vm.brief,
+                    onBrief = vm::requestBrief.takeIf { BuildConfig.ANTHROPIC_KEY.isNotEmpty() },
                     onRefresh = { vm.load() },
                     onSelectDate = vm::select,
                     onAddWater = vm::addWater,

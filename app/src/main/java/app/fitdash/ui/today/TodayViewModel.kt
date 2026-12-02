@@ -43,6 +43,9 @@ import kotlin.coroutines.cancellation.CancellationException
 // Whether Health Connect lets fitdash read while it is closed, for background refresh and widgets.
 enum class BackgroundAccess { UNSUPPORTED, NOT_GRANTED, GRANTED }
 
+// Today's AI brief: asked for by a tap, written once per day.
+data class Brief(val date: LocalDate, val text: String? = null, val loading: Boolean = false)
+
 sealed interface TodayUiState {
     data object Loading : TodayUiState
     data class NeedsHealthConnect(val update: Boolean) : TodayUiState
@@ -67,6 +70,7 @@ class TodayViewModel(
     private val work: CoroutineDispatcher = Dispatchers.Default,
     // Where a failed read is reported; the activity passes the Android logger, tests leave it silent.
     private val onReadFailed: (Throwable) -> Unit = {},
+    private val writeBrief: (String) -> String? = { null },
     // Last snapshot on disk, shown instantly on a cold start while the fresh read runs.
     private val store: SnapshotStore? = null,
     // After each save, so home-screen widgets redraw from the new cache.
@@ -107,6 +111,22 @@ class TodayViewModel(
     private var pendingWater = 0.0
     // The part of pendingWater Health Connect has confirmed; a read started after that already includes it.
     private var confirmedWater = 0.0
+
+    private val _brief = MutableStateFlow<Brief?>(null)
+    val brief: StateFlow<Brief?> = _brief
+
+    fun requestBrief() {
+        val ready = _state.value as? TodayUiState.Ready ?: return
+        val today = clock().toLocalDate()
+        val current = _brief.value
+        if (!ready.data.isToday || (current?.date == today && (current.loading || current.text != null))) return
+        _brief.value = Brief(today, loading = true)
+        viewModelScope.launch {
+            val text = withContext(Dispatchers.IO) { writeBrief(ready.aiText) }
+            _brief.value = Brief(today, text)
+            if (text == null) messageChannel.trySend("Couldn't write today's brief")
+        }
+    }
 
     // The night typed in this session, so it can be removed again.
     private var lastSleep: String? = null

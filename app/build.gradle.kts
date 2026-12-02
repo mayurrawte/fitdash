@@ -1,9 +1,14 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
 val keystorePath: String? = System.getenv("FITDASH_KEYSTORE")
+// Debug builds only, from the git-ignored local.properties; a key inside a store build can be pulled out of the APK.
+val anthropicKey: String = rootProject.file("local.properties").takeIf { it.exists() }
+    ?.let { f -> Properties().apply { f.inputStream().use { load(it) } }.getProperty("anthropic.key") }.orEmpty()
 
 android {
     namespace = "app.fitdash"
@@ -41,7 +46,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("String", "ANTHROPIC_KEY", "\"$anthropicKey\"")
+        }
         release {
+            buildConfigField("String", "ANTHROPIC_KEY", "\"\"")
             isMinifyEnabled = false
             if (keystorePath != null) signingConfig = signingConfigs.getByName("release")
         }
@@ -69,6 +78,7 @@ dependencies {
     implementation(libs.health.connect)
     implementation(libs.glance.appwidget)
     implementation(libs.work.runtime)
+    implementation("com.anthropic:anthropic-java:3.3.0")
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

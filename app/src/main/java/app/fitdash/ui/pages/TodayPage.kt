@@ -9,6 +9,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +77,7 @@ import app.fitdash.ui.recoveryChips
 import app.fitdash.ui.sourceAppName
 import app.fitdash.ui.streakLine
 import app.fitdash.ui.suggestionText
+import app.fitdash.ui.today.Brief
 import app.fitdash.ui.syncStale
 import app.fitdash.ui.workoutLine
 import app.fitdash.ui.workoutTitle
@@ -139,6 +141,8 @@ fun TodayPage(
     onSync: (String) -> Unit = {},
     refreshing: Boolean = false,
     progress: StateFlow<ReadProgress?> = MutableStateFlow(null),
+    brief: Brief? = null,
+    onBrief: (() -> Unit)? = null,
     onDismissWeekReview: () -> Unit = {},
 ) {
     val r = data.readiness
@@ -207,7 +211,18 @@ fun TodayPage(
             StripCard(null, null) {
                 Icon(NavIcons.sparkle, null, Modifier.padding(end = Space.m).size(18.dp), tint = Palette.Accent)
                 Column {
-                    Text(readout(data, prefs.phoneOnly), style = Type.body, color = Palette.Text)
+                    val written = brief?.text?.takeIf { data.isToday && brief.date == data.date }
+                    Text(written ?: readout(data, prefs.phoneOnly), style = Type.body, color = Palette.Text)
+                    if (data.isToday && onBrief != null && written == null) {
+                        val loading = brief?.loading == true && brief.date == data.date
+                        Text(
+                            if (loading) "Writing today's brief…" else "Get today's AI brief",
+                            Modifier.padding(top = Space.s).clickable(enabled = !loading, onClick = onBrief),
+                            style = Type.body.copy(fontWeight = FontWeight.Medium),
+                            color = Palette.Accent,
+                        )
+                        Text("Sends today's numbers, not your name, to Anthropic.", style = Type.small, color = Palette.Muted)
+                    }
                     val tags = data.yesterdayTags.map { it.label.lowercase() }
                     if (data.isToday && tags.isNotEmpty() && ((data.readiness as? ReadinessResult.Ready)?.score ?: 100) < 50) {
                         val list = if (tags.size == 1) tags[0] else tags.dropLast(1).joinToString(", ") + " and " + tags.last()
@@ -216,6 +231,19 @@ fun TodayPage(
                     (data.readiness as? ReadinessResult.Ready)?.let { ready -> basedOn(ready.parts.keys)?.let { Text(it, style = Type.small, color = Palette.Muted, modifier = Modifier.padding(top = Space.xs)) } }
                     if (data.isToday && !prefs.phoneOnly) missingRecoveryLine(data.sources)?.let { Text(it, style = Type.secondary, color = Palette.Warn, modifier = Modifier.padding(top = Space.xs)) }
                 }
+            }
+        }
+        // What to do today sits right under the readout, in Focus too: it is the reason to open the app.
+        if (prefs.showSuggestions && data.suggestions.isNotEmpty()) {
+            val first = data.suggestions.first()
+            revealItem("suggestion-0", 2) {
+                StripCard(null, null) {
+                    Icon(suggestionIcon(first.kind), null, Modifier.padding(end = Space.m).size(20.dp), tint = Palette.Accent)
+                    Text(suggestionText(first), style = Type.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp), color = Palette.Text)
+                }
+            }
+            if (!prefs.focus && data.suggestions.size > 1) revealItem("suggestions-more", 3) {
+                RowGroup { data.suggestions.drop(1).forEachIndexed { i, s -> ListRow(suggestionIcon(s.kind), suggestionText(s), null, divider = i > 0) } }
             }
         }
         if (review != null && !prefs.focus) revealItem("week", 3) { WeekReviewCard(review, onDismiss = onDismissWeekReview) }
@@ -339,18 +367,6 @@ fun TodayPage(
                         ListRow(workoutIconVector(workoutIcon(w.type)), workoutTitle(w), workoutLine(w, zone, miles, prefs.clock24), Modifier.semantics { contentDescription = "${workoutTitle(w)} details" }, onClick = { onOpenWorkout(w) }, divider = hd != null || workouts.size > 1)
                     }
                 }
-            }
-        }
-        if (!prefs.focus && prefs.showSuggestions && data.suggestions.isNotEmpty()) {
-            val first = data.suggestions.first()
-            revealItem("suggestion-0", 7) {
-                StripCard(null, null) {
-                    Icon(suggestionIcon(first.kind), null, Modifier.padding(end = Space.m).size(20.dp), tint = Palette.Accent)
-                    Text(suggestionText(first), style = Type.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp), color = Palette.Text)
-                }
-            }
-            if (data.suggestions.size > 1) revealItem("suggestions-more", 8) {
-                RowGroup { data.suggestions.drop(1).forEachIndexed { i, s -> ListRow(suggestionIcon(s.kind), suggestionText(s), null, divider = i > 0) } }
             }
         }
         if (!prefs.focus) item(key = "pills") {

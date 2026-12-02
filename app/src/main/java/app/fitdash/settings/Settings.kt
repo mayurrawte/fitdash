@@ -45,7 +45,7 @@ data class Settings(
     // No watch or ring: the phone counts steps and sleep is typed in.
     val phoneOnly: Boolean = false,
     // Focus shows only recovery, sleep, steps and water on Today; off is the full dashboard.
-    val focus: Boolean = false,
+    val focus: Boolean = true,
     val introSeen: Boolean = false,
 )
 
@@ -84,7 +84,7 @@ class SettingsStore(context: Context) {
         morningAlert = prefs.getBoolean("morningAlert", false),
         weekReviewSeen = prefs.getLong("weekReviewSeen", 0L).takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) },
         phoneOnly = prefs.getBoolean("phoneOnly", false),
-        focus = prefs.getBoolean("focus", false),
+        focus = prefs.getBoolean("focus", true),
         introSeen = prefs.getBoolean("introSeen", false),
     )
 

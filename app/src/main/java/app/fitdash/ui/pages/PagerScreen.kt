@@ -66,6 +66,7 @@ import app.fitdash.metrics.TagEffect
 import app.fitdash.settings.Tag
 import app.fitdash.metrics.TodayData
 import app.fitdash.ui.LocalPrefs
+import app.fitdash.ui.today.Brief
 import app.fitdash.ui.today.TodayUiState
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -88,6 +89,9 @@ fun PagerScreen(
     store: SettingsStore,
     progress: StateFlow<ReadProgress?> = MutableStateFlow(null),
     rawSnapshot: StateFlow<HealthSnapshot?> = MutableStateFlow(null),
+    brief: StateFlow<Brief?> = MutableStateFlow(null),
+    // Null when this build has no AI key, which hides the brief.
+    onBrief: (() -> Unit)? = null,
     onRefresh: () -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onAddWater: (Int) -> Unit,
@@ -175,7 +179,7 @@ fun PagerScreen(
                 ThemedBackground()
                 HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
                     when (page) {
-                        0 -> TodayPage(data, chrome, goTo, onSelectDate, { sharing = true }, askAi, settings.miles, { workout = it }, onSync, state.refreshing, progress) { store.update { it.copy(weekReviewSeen = today) } }
+                        0 -> TodayPage(data, chrome, goTo, onSelectDate, { sharing = true }, askAi, settings.miles, { workout = it }, onSync, state.refreshing, progress, brief.collectAsState().value, onBrief) { store.update { it.copy(weekReviewSeen = today) } }
                         1 -> SleepPage(data, chrome)
                         2 -> ActivityPage(data, chrome, settings.miles, { workout = it })
                         3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep)
