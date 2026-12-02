@@ -67,6 +67,29 @@ val GeistMono = FontFamily(
     Font(R.font.geist_mono, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
 )
 
+@OptIn(ExperimentalTextApi::class)
+val Fraunces = FontFamily(
+    Font(R.font.fraunces, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400), FontVariation.Setting("opsz", 48f))),
+    Font(R.font.fraunces, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500), FontVariation.Setting("opsz", 48f))),
+)
+
+@OptIn(ExperimentalTextApi::class)
+val SpaceGrotesk = FontFamily(
+    Font(R.font.space_grotesk, FontWeight.Normal, variationSettings = FontVariation.Settings(FontVariation.weight(400))),
+    Font(R.font.space_grotesk, FontWeight.Medium, variationSettings = FontVariation.Settings(FontVariation.weight(500))),
+    Font(R.font.space_grotesk, FontWeight.SemiBold, variationSettings = FontVariation.Settings(FontVariation.weight(600))),
+    Font(R.font.space_grotesk, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
+)
+
+// Each look has its own voice: a serif for Calm, mono numbers for Night, a heavy grotesk for Bold.
+data class LookFonts(val display: FontFamily, val numbers: FontFamily, val text: FontFamily, val displayWeight: FontWeight, val numberTracking: Float)
+
+val CALM_FONTS = LookFonts(Fraunces, Fraunces, Nunito, FontWeight.Normal, -0.02f)
+val NIGHT_FONTS = LookFonts(Nunito, GeistMono, Nunito, FontWeight.Light, -0.06f)
+val BOLD_FONTS = LookFonts(SpaceGrotesk, SpaceGrotesk, SpaceGrotesk, FontWeight.Bold, -0.03f)
+
+val LocalFonts = staticCompositionLocalOf { CALM_FONTS }
+
 // Small labels are written in sentence case and lowercase.
 private val ACRONYMS = setOf("HRV", "HR", "BMI", "AI", "REM", "SPO2", "SPO₂", "AM", "PM", "L")
 
@@ -86,31 +109,31 @@ fun noteCase(s: String): String = restoreAcronyms(s.lowercase())
 
 object Type {
     private val tracking = 0.01.em
-    private val displayWeight = FontWeight.Light
+    private val f: LookFonts @Composable @ReadOnlyComposable get() = LocalFonts.current
 
     val hero: TextStyle @Composable @ReadOnlyComposable get() =
-        TextStyle(fontFamily = GeistMono, fontSize = 64.sp, fontWeight = displayWeight, letterSpacing = (-0.06).em)
+        TextStyle(fontFamily = f.numbers, fontSize = 64.sp, fontWeight = f.displayWeight, letterSpacing = f.numberTracking.em)
     val title: TextStyle @Composable @ReadOnlyComposable get() =
-        TextStyle(fontFamily = Nunito, fontSize = 30.sp, fontWeight = displayWeight, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum")
+        TextStyle(fontFamily = f.display, fontSize = 30.sp, fontWeight = f.displayWeight, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum")
     val value: TextStyle @Composable @ReadOnlyComposable get() =
-        TextStyle(fontFamily = Nunito, fontSize = 26.sp, fontWeight = displayWeight, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum")
+        TextStyle(fontFamily = f.display, fontSize = 26.sp, fontWeight = f.displayWeight, letterSpacing = (-0.02).em, fontFeatureSettings = "tnum")
     val tile: TextStyle @Composable @ReadOnlyComposable get() =
-        TextStyle(fontFamily = GeistMono, fontSize = 24.sp, fontWeight = displayWeight, letterSpacing = (-0.05).em)
+        TextStyle(fontFamily = f.numbers, fontSize = 24.sp, fontWeight = f.displayWeight, letterSpacing = f.numberTracking.em)
     val body: TextStyle @Composable @ReadOnlyComposable get() =
-        TextStyle(fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.Normal, lineHeight = 21.sp)
+        TextStyle(fontFamily = f.text, fontSize = 14.sp, fontWeight = FontWeight.Normal, lineHeight = 21.sp)
     val small: TextStyle @Composable @ReadOnlyComposable get() =
-        TextStyle(fontFamily = Nunito, fontSize = 12.sp, fontWeight = FontWeight.Normal)
+        TextStyle(fontFamily = f.text, fontSize = 12.sp, fontWeight = FontWeight.Normal)
     // 11 sp is the floor for labels: anything smaller is unreadable on a phone at 1.0x.
     val label: TextStyle @Composable @ReadOnlyComposable get() =
-        TextStyle(fontFamily = Nunito, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = tracking)
+        TextStyle(fontFamily = f.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = tracking)
     val tiny: TextStyle @Composable @ReadOnlyComposable get() =
-        TextStyle(fontFamily = Nunito, fontSize = 11.sp, fontWeight = FontWeight.Normal, letterSpacing = tracking)
+        TextStyle(fontFamily = f.text, fontSize = 11.sp, fontWeight = FontWeight.Normal, letterSpacing = tracking)
     val unit: TextStyle @Composable @ReadOnlyComposable get() =
-        TextStyle(fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.Normal, letterSpacing = tracking)
+        TextStyle(fontFamily = f.text, fontSize = 14.sp, fontWeight = FontWeight.Normal, letterSpacing = tracking)
     val status: TextStyle @Composable @ReadOnlyComposable get() =
-        TextStyle(fontFamily = Nunito, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = tracking)
+        TextStyle(fontFamily = f.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = tracking)
     val secondary: TextStyle @Composable @ReadOnlyComposable get() =
-        TextStyle(fontFamily = Nunito, fontSize = 12.sp, fontWeight = FontWeight.Normal)
+        TextStyle(fontFamily = f.text, fontSize = 12.sp, fontWeight = FontWeight.Normal)
 }
 
 object Space {
@@ -127,7 +150,12 @@ fun FitdashTheme(dark: Boolean = false, tokens: ThemeTokens = if (dark) DARK els
     val t = tokens
     val scheme = if (dark) darkColorScheme(primary = t.accent, background = t.bgBottom, surface = t.card, onBackground = t.text, onSurface = t.text)
     else lightColorScheme(primary = t.accent, background = t.bgBottom, surface = t.card, onBackground = t.text, onSurface = t.text)
-    CompositionLocalProvider(LocalTheme provides t) {
+    val fonts = when {
+        t === BOLD -> BOLD_FONTS
+        t === DARK -> NIGHT_FONTS
+        else -> CALM_FONTS
+    }
+    CompositionLocalProvider(LocalTheme provides t, LocalFonts provides fonts) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }
