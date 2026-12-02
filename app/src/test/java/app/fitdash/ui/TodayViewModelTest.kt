@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -300,12 +301,21 @@ class TodayViewModelTest {
         assertEquals(now.toInstant(), store.cached!!.fullReadAt)
     }
 
-    @Test fun `a full read is due again after a day`() {
-        val old = now.minusHours(30).toInstant()
+    @Test fun `a full read is due again after a week`() {
+        val old = now.minusDays(8).toInstant()
         val store = MemoryStore(CachedSnapshot(withData, old, old))
         val source = FakeSource()
         TodayViewModel(source, { now }, work = Dispatchers.Main, store = store).load()
         assertEquals(listOf<Instant?>(null), source.sinces)
+    }
+
+    @Test fun `a day-old cache only reads the last days`() {
+        val old = now.minusHours(30).toInstant()
+        val store = MemoryStore(CachedSnapshot(withData, old, old))
+        val source = FakeSource()
+        TodayViewModel(source, { now }, work = Dispatchers.Main, store = store).load()
+        assertEquals(1, source.sinces.size)
+        assertNotNull(source.sinces.single())
     }
 
     @Test fun `a sync request makes the next resume read`() {

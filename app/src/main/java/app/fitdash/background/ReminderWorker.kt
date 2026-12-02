@@ -151,14 +151,23 @@ object Reminders {
 
     fun notify(context: Context, id: Int, title: String, text: String, timeoutMillis: Long = 0, extra: NotificationCompat.Builder.() -> Unit = {}) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_DEFAULT))
+        // One channel per kind, so each can be silenced or muted on its own in system settings.
+        val (channel, name) = when (id) {
+            WATER_ID -> "water" to "Water reminders"
+            MOVE_ID -> "move" to "Move nudges"
+            MORNING_ID -> "morning" to "Overnight vitals"
+            else -> CHANNEL to "Reminders"
+        }
+        manager.createNotificationChannel(NotificationChannel(channel, name, NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val notification = NotificationCompat.Builder(context, CHANNEL)
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(open)
             .setAutoCancel(true)
+            // Replacing a shown one (the "Logged 250 ml" update) stays silent.
+            .setOnlyAlertOnce(true)
             .apply { if (timeoutMillis > 0) setTimeoutAfter(timeoutMillis) }
             .apply(extra)
             .build()

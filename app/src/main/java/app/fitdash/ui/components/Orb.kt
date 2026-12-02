@@ -16,7 +16,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,28 +50,25 @@ fun Orb(score: Int?, modifier: Modifier = Modifier, diameter: Dp = 220.dp, froze
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(Motion.RISE, easing = Motion.ease)) }
     val transition = rememberInfiniteTransition(label = "orb")
     val breath = breathMillis(score ?: 50)
-    val animatedScale by transition.animateFloat(
+    val animatedScale = transition.animateFloat(
         initialValue = 0.95f,
         targetValue = 1.05f,
         animationSpec = infiniteRepeatable(tween(breath / 2, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "breathe",
     )
-    val animatedPhase by transition.animateFloat(
+    val animatedPhase = transition.animateFloat(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing)),
         label = "morph",
     )
-    val animatedTurn by transition.animateFloat(
+    val animatedTurn = transition.animateFloat(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(tween(BLOB_TURN_MILLIS, easing = LinearEasing)),
         label = "turn",
     )
     val still = frozen || LocalReduceMotion.current
-    val scale = if (still) 1f else animatedScale
-    val phase = if (still) 1f else animatedPhase
-    val turn = if (still) 0.6f else animatedTurn
 
     Box(
         modifier
@@ -92,7 +88,10 @@ fun Orb(score: Int?, modifier: Modifier = Modifier, diameter: Dp = 220.dp, froze
             },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale }) {
+        // Animated values are read only while drawing, so the orb redraws each frame without recomposing the screen.
+        Canvas(Modifier.fillMaxSize().graphicsLayer { val scale = if (still) 1f else animatedScale.value; scaleX = scale; scaleY = scale }) {
+            val phase = if (still) 1f else animatedPhase.value
+            val turn = if (still) 0.6f else animatedTurn.value
             fun grey(c: Color) = lerp(c, t.bgMid, dim.value)
             val c1 = grey(t.orb1)
             val c2 = grey(t.orb2)

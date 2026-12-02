@@ -11,7 +11,7 @@ import java.time.Instant
 // The last raw snapshot, so a launch shows yesterday's dashboard instantly while the fresh read runs.
 data class CachedSnapshot(val snapshot: HealthSnapshot, val readAt: Instant, val fullReadAt: Instant) : Serializable {
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
     }
 }
 

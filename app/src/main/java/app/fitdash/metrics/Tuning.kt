@@ -44,7 +44,8 @@ object Tuning {
     const val HR_GAP_BUCKETS = 6
     const val MIN_HR_DAY_SAMPLES = 10
     const val RELOAD_SECONDS = 120L
-    const val FULL_READ_HOURS = 24L
+    // A full read re-reads 30 days of heart rate and takes over a minute; edits that old are rare.
+    const val FULL_READ_HOURS = 7 * 24L
     const val REREAD_DAYS = 2L
     const val SYNC_STALE_HOURS = 3L
 }

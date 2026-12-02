@@ -200,7 +200,11 @@ class HealthReader(private val context: Context) : HealthSource {
             if (shown.isEmpty()) null else GenericSeries(g.label, g.unit, shown, second)
         }
 
-        val heartRate = records.of<HeartRateRecord>().flatMap { r -> r.samples.map { Sample(it.time, it.beatsPerMinute.toDouble()) } }
+        val rawHeartRate = records.of<HeartRateRecord>().flatMap { r -> r.samples.map { Sample(it.time, it.beatsPerMinute.toDouble()) } }
+        // One mean per minute: watches write every few seconds, and 30 days of that made the cache tens of MB.
+        val heartRate = rawHeartRate.groupBy { it.time.epochSecond / 60 }
+            .map { (minute, s) -> Sample(Instant.ofEpochSecond(minute * 60), s.sumOf { it.value } / s.size) }
+            .sortedBy { it.time }
 
         HealthSnapshot(
             sleep = records.of<SleepSessionRecord>().map { s ->
@@ -216,7 +220,7 @@ class HealthReader(private val context: Context) : HealthSource {
             skinTempDelta = records.of<SkinTemperatureRecord>().flatMap { r -> r.deltas.map { Sample(it.time, it.delta.inCelsius) } },
             hourlySteps = hourly,
             dailyActivity = daily,
-            workouts = workouts(records, heartRate),
+            workouts = workouts(records, rawHeartRate),
             generic = generic,
             sources = sources,
             waterDaily = waterDaily,
