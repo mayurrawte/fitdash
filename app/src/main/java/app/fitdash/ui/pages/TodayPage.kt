@@ -13,7 +13,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +95,7 @@ import app.fitdash.ui.components.Hypnogram
 import app.fitdash.ui.components.ListRow
 import app.fitdash.ui.components.MiniRing
 import app.fitdash.ui.components.NavIcons
+import app.fitdash.ui.components.NumberTile
 import app.fitdash.ui.components.NumberWithUnits
 import app.fitdash.ui.components.Pill
 import app.fitdash.ui.components.RangeBar
@@ -104,6 +108,10 @@ import app.fitdash.ui.components.WeekReviewCard
 import app.fitdash.ui.components.WeekStrip
 import app.fitdash.ui.components.tappable
 import app.fitdash.ui.components.workoutIconVector
+import app.fitdash.ui.theme.BOLD
+import app.fitdash.ui.theme.DARK
+import app.fitdash.ui.theme.LOOK
+import app.fitdash.ui.theme.LocalTheme
 import app.fitdash.ui.theme.Motion
 import app.fitdash.ui.theme.Palette
 import app.fitdash.ui.theme.Space
@@ -152,6 +160,7 @@ fun TodayPage(
     val hasSteps = (a?.steps ?: 0L) > 0L
     val zone = ZoneId.systemDefault()
     val prefs = LocalPrefs.current
+    val look = LocalTheme.current
     val sleepStreak = data.streaks.firstOrNull { it.kind == MetricKind.SLEEP_HOURS }?.let { streakLine(it.days) }
     val stepsStreak = data.streaks.firstOrNull { it.kind == MetricKind.STEPS }?.let { streakLine(it.days) }
     val goal = data.goals.steps
@@ -210,9 +219,18 @@ fun TodayPage(
         // One card answers "how am I today": the suggestion as the headline, the readout or AI brief as the reason.
         revealItem("readout", 2) {
             val headline = data.suggestions.firstOrNull()?.takeIf { prefs.showSuggestions }
-            StripCard(null, null) {
+            val ready = r as? ReadinessResult.Ready
+            val card = if (look === BOLD) look.copy(card = look.accent, hairline = look.accent, text = look.onAccent, muted = Color(0xFFC9D0EC), faint = Color(0xFFC9D0EC), accent = look.orb2) else look
+            CompositionLocalProvider(LocalTheme provides card) { StripCard(null, null) {
                 Column {
                     Text(if (data.isToday) "TODAY" else formatDate(data.date).uppercase(), style = Type.label, color = Palette.Accent)
+                    if (ready != null && look !== LOOK) Row(Modifier.padding(top = Space.s), verticalAlignment = Alignment.CenterVertically) {
+                        if (look === DARK) Box(contentAlignment = Alignment.Center) {
+                            MiniRing("today-ring-${data.date}", ready.score / 100f, Palette.Accent, diameter = 96.dp, stroke = 9.dp)
+                            Text(ready.score.toString(), style = Type.tile.copy(fontSize = 34.sp), color = Palette.Text)
+                        } else Text(ready.score.toString(), style = Type.tile.copy(fontSize = 72.sp, lineHeight = 72.sp), color = Palette.Text)
+                        Text(bandWord(ready.band).lowercase(), Modifier.padding(start = Space.m), style = Type.value.copy(fontSize = 18.sp), color = Palette.Accent)
+                    }
                     if (headline != null) Text(suggestionText(headline), style = Type.value.copy(fontSize = 22.sp, lineHeight = 28.sp), color = Palette.Text, modifier = Modifier.padding(top = Space.s))
                     val written = brief?.text?.takeIf { data.isToday && brief.date == data.date }
                     Text(written ?: readout(data, prefs.phoneOnly), style = Type.body.copy(fontSize = 15.sp, lineHeight = 22.sp), color = if (headline != null) Palette.Muted else Palette.Text, modifier = Modifier.padding(top = Space.s))
@@ -234,7 +252,7 @@ fun TodayPage(
                     (data.readiness as? ReadinessResult.Ready)?.let { ready -> basedOn(ready.parts.keys)?.let { Text(it, style = Type.small, color = Palette.Muted, modifier = Modifier.padding(top = Space.xs)) } }
                     if (data.isToday && !prefs.phoneOnly) missingRecoveryLine(data.sources)?.let { Text(it, style = Type.secondary, color = Palette.Warn, modifier = Modifier.padding(top = Space.xs)) }
                 }
-            }
+            } }
         }
         if (prefs.showSuggestions && data.suggestions.isNotEmpty()) {
             if (!prefs.focus && data.suggestions.size > 1) revealItem("suggestions-more", 3) {
@@ -242,7 +260,7 @@ fun TodayPage(
             }
         }
         if (review != null && !prefs.focus) revealItem("week", 3) { WeekReviewCard(review, onDismiss = onDismissWeekReview) }
-        revealItem("hero", 4) {
+        if (!prefs.focus) revealItem("hero", 4) {
             val s = data.sleep
             val onSteps = s == null && hasSteps
             HeroCard(
@@ -331,8 +349,42 @@ fun TodayPage(
                 }
             }
         }
-        revealItem("tiles", 5) { TileGrid(tiles) }
-        if (prefs.focus) revealItem("water", 6) {
+        if (!prefs.focus) revealItem("tiles", 5) { TileGrid(tiles) }
+        // Focus shows one block of numbers; each look lays it out like its mock-up.
+        if (prefs.focus) revealItem("scores", 4) {
+            val s = data.sleep
+            val tint = { t: Tint -> t.takeIf { look === BOLD } }
+            val sleep: @Composable (Modifier) -> Unit = { m ->
+                NumberTile(
+                    "Sleep", NavIcons.moonSmall,
+                    s?.let { listOf(it.asleep.toHours().toString() to "h", (it.asleep.toMinutes() % 60).toString() to "m") } ?: listOf("—" to ""),
+                    m, note = sleepStreak, onClick = { onOpen(1) }, description = "Sleep details", tint = tint(Tint.SKY),
+                )
+            }
+            val steps: @Composable (Modifier) -> Unit = { m ->
+                NumberTile("Steps", NavIcons.walk, listOf((a?.let { formatSteps(it.steps) } ?: "—") to ""), m, note = goalText, onClick = metricOpener(MetricRef.Kind(MetricKind.STEPS)), description = "Steps details", tint = tint(Tint.PEACH))
+            }
+            if (look === LOOK) Row(Modifier.padding(horizontal = Space.l).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                NumberTile(
+                    "Recovery", NavIcons.today, listOf(((r as? ReadinessResult.Ready)?.score?.toString() ?: "—") to ""),
+                    Modifier.weight(1f).fillMaxHeight(),
+                    note = when (r) {
+                        is ReadinessResult.Ready -> bandWord(r.band)
+                        is ReadinessResult.Calibrating -> "Night ${r.nights} of ${Tuning.MIN_NIGHTS}"
+                        ReadinessResult.NoData -> "no data"
+                    },
+                    onClick = metricOpener(MetricRef.Kind(MetricKind.RECOVERY)), description = "Recovery details",
+                )
+                sleep(Modifier.weight(1f).fillMaxHeight())
+                steps(Modifier.weight(1f).fillMaxHeight())
+            } else TileGrid(listOf(
+                sleep,
+                steps,
+                { m -> NumberTile("HRV", NavIcons.activity, listOf((h?.hrv?.roundToInt()?.toString() ?: "—") to "ms"), m, note = h?.hrv?.let { rangeNote(it, h.hrvRange, Good.HIGHER) }, onClick = metricOpener(MetricRef.Kind(MetricKind.HRV)), description = "HRV details", tint = tint(Tint.WATER)) },
+                { m -> NumberTile("Water", NavIcons.drop, listOf(formatLiters(data.waterLiters) to "L"), m, note = "of ${formatLiters(data.waterGoal)} L", onClick = { onOpen(3) }, description = "Log water", tint = tint(Tint.SAND)) },
+            ))
+        }
+        if (prefs.focus && look === LOOK) revealItem("water", 6) {
             StripCard({ onOpen(3) }, "Log water", tint = Tint.WATER) {
                 Icon(NavIcons.drop, null, Modifier.padding(end = Space.m).size(18.dp), tint = Palette.Muted)
                 Text("Water", Modifier.weight(1f), style = Type.body, color = Palette.Text)
