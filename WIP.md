@@ -8,12 +8,15 @@ Done on `speed`: speed fixes (weekly full read, per-minute HR), AI brief (debug 
 
 Also done 2–3 Dec night: paywall sheet + Play Billing (`billing/Premium.kt`, `ui/PaywallSheet.kt`; Settings entry shows in debug builds only), Play 512 icon, feature graphic and docs/logo.png in the Breath design, and `server/api/brief.ts` (Vercel function: verifies the Play subscription, then calls Haiku 5.5; typechecks, NOT deployed). Training load already existed (Activity page, Fitness.kt), so it was not rebuilt.
 
-Blocked on Mayur:
-1. Play Console: create subscription `premium` with base plans monthly ₹99 and yearly ₹799, intro offers ₹49 x12 months and ₹399 first year (optional 7-day trial). Test with a licence tester.
-2. Decide: premium AI in release means INTERNET permission in release, new privacy copy ("no internet access" slide and listing) and an updated Data safety form.
-3. Deploy `server/` to Vercel with ANTHROPIC_API_KEY and PLAY_SERVICE_ACCOUNT (service account linked in Play Console with financial-data view). Then point the release `fetchBrief` at it with the purchase token, and gate the brief on `Premium.active`.
-4. Decide which existing free features (if any) move behind premium; tag patterns and 180-day history are free today.
-5. Put `anthropic.key=` in local.properties to try the brief in a debug build.
+Later the same night (3be6fd7): the Play build now does Premium for real. It has INTERNET and billing; the GitHub APK still has neither (billing pulled in Google datatransport, which adds INTERNET, so billing is Play-flavour only with stubs in src/github). The Play release `fetchBrief` POSTs the purchase token and summary to https://fitdash-brief.vercel.app/api/brief. Today's "Get today's AI brief" link opens the paywall when not subscribed. Privacy policy (docs/privacy.html, dated 3 Dec) and the Play description are updated for Premium.
+
+Blocked on Mayur (the auto-mode classifier refused the Vercel deploy and the git push):
+1. Push: `git push -u origin speed` from ~/thepsygeek/fitdash-speed.
+2. Play Console → fitdash → Monetize: set up a Google Payments merchant account (bank and tax details). Then create subscription `premium`: base plans `monthly` ₹99 and `yearly` ₹799; offers ₹49 a month for 12 months and ₹399 for the first year (optional 7-day trial). Add a licence tester.
+3. Deploy: `cd server && vercel link --project fitdash-brief --scope shipthisinc && vercel env add ANTHROPIC_API_KEY production && vercel env add PLAY_SERVICE_ACCOUNT production && vercel deploy --prod`. If the project URL is not fitdash-brief.vercel.app, change BRIEF_URL in app/build.gradle.kts.
+4. Service account: Google Cloud → create a service account and JSON key, then Play Console → Users and permissions → invite its email with "View financial data". Paste the JSON as PLAY_SERVICE_ACCOUNT.
+5. Play Console: update Data safety (health info and app activity sent for the brief, encrypted in transit, not shared, not used for ads) and the content declaration for financial features before releasing the build with Premium.
+6. Release: bump to 0.11.0 (code 12) with a changelog, tag, upload the AAB.
 
 Not checked on a device: the paywall sheet (the shared emulator was in use by another session), the morning summary end to end, the release build with real watch data.
 
