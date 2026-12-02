@@ -48,9 +48,11 @@ android {
     buildTypes {
         debug {
             buildConfigField("String", "ANTHROPIC_KEY", "\"$anthropicKey\"")
+            buildConfigField("String", "BRIEF_URL", "\"\"")
         }
         release {
             buildConfigField("String", "ANTHROPIC_KEY", "\"\"")
+            buildConfigField("String", "BRIEF_URL", "\"https://fitdash-brief.vercel.app/api/brief\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -82,7 +84,7 @@ dependencies {
     implementation(libs.work.runtime)
     debugImplementation("com.anthropic:anthropic-java:3.3.0")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    implementation("com.android.billingclient:billing:7.1.1")
+    "playImplementation"("com.android.billingclient:billing:7.1.1")
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

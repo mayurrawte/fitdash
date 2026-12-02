@@ -48,7 +48,7 @@ private val SLIDES = listOf(
     Triple(NavIcons.sleep, "Sleep, calmly", "Stages, regularity and sleep debt, with no alarm over a single night."),
     Triple(NavIcons.activity, "Activity and trends", "Steps, workouts and heart rate, with week and month views."),
     Triple(NavIcons.log, "Works without a watch", "Your phone counts steps, and you can log water and sleep by hand."),
-    Triple(NavIcons.heart, "Private by design", "No account, no ads and no internet access. Your data stays on this phone."),
+    Triple(NavIcons.heart, "Private by design", "No account and no ads. Your records stay on this phone."),
 )
 
 private val LOOKS = listOf(

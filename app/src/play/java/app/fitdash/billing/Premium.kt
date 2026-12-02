@@ -30,6 +30,10 @@ object Premium {
 
     private var client: BillingClient? = null
 
+    // The server checks this token with Google before it writes a brief.
+    @Volatile var token: String? = null
+        private set
+
     fun connect(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences("premium", Context.MODE_PRIVATE)
         _active.value = prefs.getBoolean("active", false)
@@ -70,6 +74,7 @@ object Premium {
             client?.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(p.purchaseToken).build()) {}
         }
         _active.value = owned.isNotEmpty()
+        token = owned.firstOrNull()?.purchaseToken
         prefs.edit().putBoolean("active", owned.isNotEmpty()).apply()
     }
 

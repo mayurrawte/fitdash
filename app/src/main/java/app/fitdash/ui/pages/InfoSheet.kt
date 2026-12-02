@@ -41,7 +41,8 @@ fun InfoSheet(sources: List<SourceStatus>, onDismiss: () -> Unit) {
             item {
                 Text("About your data", style = Type.value, color = Palette.Text)
                 Text(
-                    "fitdash has no internet access. Your data never leaves this phone unless you share it.",
+                    if (BuildConfig.FLAVOR == "play") "Your records stay on this phone. With Premium, only the day's numbers, never your name, are sent to write the morning brief."
+                    else "fitdash has no internet access. Your data never leaves this phone unless you share it.",
                     style = Type.body,
                     color = Palette.Muted,
                     modifier = Modifier.padding(top = Space.s, bottom = Space.xl),

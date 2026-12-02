@@ -98,7 +98,7 @@ import kotlin.math.roundToInt
 
 private const val GITHUB_URL = GITHUB_REPO_URL
 private const val WHY =
-    "Google Fit and Health Connect hold your data but show it plainly. fitdash is a calm, private dashboard on top of them: no account, no cloud, no internet access."
+    "Google Fit and Health Connect hold your data but show it plainly. fitdash is a calm, private dashboard on top of them: no account and your records stay on your phone."
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,8 +134,7 @@ fun SettingsSheet(
         containerColor = LocalTheme.current.bgMid,
     ) {
         LazyColumn(contentPadding = PaddingValues(bottom = Space.xxl), verticalArrangement = Arrangement.spacedBy(Space.l)) {
-            // Debug builds only until the AI brief has a server to run on in release.
-            if (BuildConfig.DEBUG) item {
+            if (BuildConfig.DEBUG || BuildConfig.FLAVOR == "play") item {
                 RowGroup { ListRow(NavIcons.sparkle, "fitdash Premium", "Morning brief and patterns", onClick = { showPremium = true }) }
             }
             item {

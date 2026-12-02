@@ -41,6 +41,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -60,6 +62,8 @@ import app.fitdash.ui.LoadingScreen
 import app.fitdash.ui.MessageScreen
 import app.fitdash.ui.DemoSource
 import app.fitdash.ui.IntroScreen
+import app.fitdash.ui.PaywallSheet
+import app.fitdash.billing.Premium
 import app.fitdash.ui.today.BackgroundAccess
 import app.fitdash.ui.NameScreen
 import app.fitdash.ui.NoDataScreen
@@ -157,6 +161,10 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
     LaunchedEffect(settings.backgroundRefresh, settings.phoneOnly) { BackgroundRefresh.apply(context.applicationContext, settings.backgroundRefresh || settings.phoneOnly) }
     LaunchedEffect(settings.waterReminders, settings.moveNudge, settings.morningAlert) { Reminders.apply(context.applicationContext, settings.waterReminders || settings.moveNudge || settings.morningAlert) }
     val state by vm.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { Premium.connect(context) }
+    val premium by Premium.active.collectAsStateWithLifecycle()
+    val onSale = Premium.product.collectAsStateWithLifecycle().value != null
+    var showPaywall by remember { mutableStateOf(false) }
     val askPermissions = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.load() }
 
     // Health Connect's sheet follows the activity-recognition prompt, so the write permission is asked right after.
@@ -207,7 +215,7 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
                 )
                 TodayUiState.NeedsPermission -> MessageScreen(
                     title = "Welcome to fitdash",
-                    body = "Allow access in Health Connect. Nothing leaves your phone.",
+                    body = "Allow access in Health Connect. Your records stay on your phone.",
                     action = "Grant access",
                     onAction = { askPermissions.launch(vm.permissions) },
                 )
@@ -229,7 +237,12 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
                     progress = vm.progress,
                     rawSnapshot = vm.rawSnapshot,
                     brief = vm.brief,
-                    onBrief = vm::requestBrief.takeIf { BuildConfig.ANTHROPIC_KEY.isNotEmpty() },
+                    // A developer key or a subscription writes the brief; otherwise the link opens the paywall while Premium is on sale.
+                    onBrief = when {
+                        BuildConfig.ANTHROPIC_KEY.isNotEmpty() || (premium && BuildConfig.BRIEF_URL.isNotEmpty()) -> vm::requestBrief
+                        onSale -> { { showPaywall = true } }
+                        else -> null
+                    },
                     onRefresh = { vm.load() },
                     onSelectDate = vm::select,
                     onAddWater = vm::addWater,
@@ -256,6 +269,7 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
                     },
                 )
             }
+            if (showPaywall) PaywallSheet(onDismiss = { showPaywall = false })
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 90.dp)) {
                 Snackbar(it, containerColor = LocalTheme.current.bgMid, contentColor = Palette.Text)
             }

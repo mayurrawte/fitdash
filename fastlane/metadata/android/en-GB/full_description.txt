@@ -1,6 +1,6 @@
 fitdash is a calm, private dashboard for the data your watch, ring or phone already writes to Health Connect. Open it, see how you are doing today, and get on with your day.
 
-There is no account to create, no cloud and no internet permission. Your data stays on your phone.
+There is no account to create and your records stay on your phone. Premium adds a short written brief each morning; only that day's numbers are sent to write it.
 
 WHAT YOU GET
 
@@ -16,12 +16,12 @@ Also included:
 - Day picker: look back at any recent day.
 - Two themes: Midnight Teal and Graphite.
 - Share day: turn the day into an image and send it wherever you choose.
-- Ask AI: build a plain-text summary of your recent data and hand it to the AI app of your choice. You pick the app; fitdash makes no network connections and hands the text or image to it.
+- Ask AI: build a plain-text summary of your recent data and hand it to the AI app of your choice. You pick the app; fitdash hands the text or image to it.
 - Data sources: see which Health Connect data types fitdash can read and which apps supplied them.
 
 PRIVACY
 
-- No internet permission. The release APK requests no INTERNET permission, so fitdash itself cannot connect to the internet. It can open links (GitHub and the Play Store page for Health Connect) in your browser or the Play Store; these links carry none of your data.
+- Internet is used only for Google Play billing and, with Premium, to send the day's numbers (never your name or raw records) for your morning brief.
 - No account, no sign-in, no server.
 - fitdash writes only the water and height you enter yourself. It never changes or deletes any other data. Undo deletes only the water entry you just added.
 - No analytics, advertising, crash reporting or trackers.

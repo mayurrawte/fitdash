@@ -106,9 +106,9 @@
 <div class="wrap doc">
   <p class="label mono"><a href="./" style="text-decoration:none">&larr; fitdash</a></p>
   <h1>Privacy policy</h1>
-  <p class="date mono">12 November 2026</p>
+  <p class="date mono">3 December 2026</p>
   <section><h2>Summary</h2>
-    <p>fitdash reads your Health Connect data on your phone and shows it to you. It writes only the water, height, sleep, protein and caffeine you enter yourself and, in Phone only mode, the steps your phone counts. It has no server, no account and no internet permission. Data only leaves your phone when you choose to share it.</p>
+    <p>fitdash reads your Health Connect data on your phone and shows it to you. It writes only the water, height, sleep, protein and caffeine you enter yourself and, in Phone only mode, the steps your phone counts. It has no account. The GitHub version has no internet permission. The Google Play version connects to the internet only for Google Play billing and, if you subscribe to Premium, to send that day&rsquo;s numbers for your morning brief. Otherwise data only leaves your phone when you choose to share it.</p>
   </section>
   <section><h2>What data fitdash reads</h2>
     <p>fitdash asks Health Connect for read access to the data types below. You choose which of them to allow, and fitdash shows only what you have. The Google Play version reads fewer types than the GitHub version.</p>
@@ -122,7 +122,12 @@
     <p>Phone only mode is off until you turn it on. When you do, fitdash asks for the physical activity permission, reads your phone&rsquo;s built-in step counter when you open the app and about every two hours in the background, and saves those steps to Health Connect so they show on your dashboard. It asks for write permission for steps to do this. Turning the mode off stops it.</p>
   </section>
   <section><h2>How the data is used</h2>
-    <p>Data is read from Health Connect and processed on your phone to draw the dashboard, scores and trends. It is not sent to us or to anyone else. The release APK requests no INTERNET permission, so fitdash itself cannot connect to the internet. fitdash can open links (the GitHub page, Buy Me a Coffee and the Play Store page for Health Connect) in your browser or the Play Store. These links carry none of your data. The "Report a problem" and "Request a feature" links open a GitHub issue form prefilled with your phone model, Android version and fitdash version, and nothing else; you see the text before you submit it.</p>
+    <p>Data is read from Health Connect and processed on your phone to draw the dashboard, scores and trends. It is not sent to us or to anyone else, except the Premium brief described below. The GitHub release APK requests no INTERNET permission, so that version cannot connect to the internet. fitdash can open links (the GitHub page, Buy Me a Coffee and the Play Store page for Health Connect) in your browser or the Play Store. These links carry none of your data. The "Report a problem" and "Request a feature" links open a GitHub issue form prefilled with your phone model, Android version and fitdash version, and nothing else; you see the text before you submit it.</p>
+  </section>
+  <section><h2>Premium and the morning brief (Google Play version)</h2>
+    <p>Premium is an optional subscription bought through Google Play. Google Play handles the payment; fitdash never sees your card or bank details. fitdash checks with Google Play on your phone whether you have an active subscription.</p>
+    <p>When you ask for the morning brief, fitdash sends a text summary of your recent daily numbers (for example sleep time, resting heart rate, HRV, steps, recovery score and any tags you logged) together with your Google Play purchase token to our server. The server asks Google Play whether the subscription is active, then sends the summary to Anthropic&rsquo;s Claude API to write the brief and returns it to your phone. Your name, email, device identifiers and raw health records are not sent. Our server does not store the summary or the brief. Anthropic processes the request under its commercial terms, which do not allow it to train models on API data. The brief is saved on your phone only.</p>
+    <p>If you do not subscribe, or never tap the brief, nothing is sent.</p>
   </section>
   <section><h2>What is stored</h2>
     <p>fitdash stores your settings (theme, goals, water goal, height, birth year for heart-rate zones, and units) in the app&rsquo;s local preferences on your phone. So that it opens instantly, fitdash also keeps a copy of the health data it last read from Health Connect in its private app storage, and replaces it on each read. The image Share day creates is saved in the app&rsquo;s private cache, replaced the next time you share and cleared when the app starts. Other apps cannot read fitdash&rsquo;s private storage, Android backup is switched off for the app, and clearing fitdash&rsquo;s storage or uninstalling it removes all of this.</p>
@@ -130,7 +135,7 @@
   <section><h2>Sharing</h2>
     <p>Data leaves your phone only when you choose to send it:</p>
     <ul><li><b>Ask AI</b> opens the Android share sheet with a text summary of your day.</li><li><b>Share day</b> opens the share sheet with an image of your day.</li></ul>
-    <p>In both cases you pick the app that receives it. fitdash makes no network connections; it hands the text or image to the app you choose. Once you share something with another app, that app&rsquo;s own privacy policy applies.</p>
+    <p>In both cases you pick the app that receives it. fitdash hands the text or image to the app you choose. Once you share something with another app, that app&rsquo;s own privacy policy applies.</p>
   </section>
   <section><h2>Ask AI and other apps</h2>
     <p>The Ask AI summary and the Share day image contain health metrics. Once you send them, the app or AI service you pick handles them under its own privacy policy.</p>
