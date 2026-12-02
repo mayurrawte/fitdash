@@ -207,12 +207,15 @@ fun TodayPage(
         if (timeline != null && !prefs.focus) revealItem("timeline", 1) {
             DayTimeline(timeline, { onOpen(1) }, { onOpenWorkout(workouts[it]) }, if (prefs.showHeartRate) metricOpener(MetricRef.Kind(MetricKind.HEART_RATE)) else null)
         }
+        // One card answers "how am I today": the suggestion as the headline, the readout or AI brief as the reason.
         revealItem("readout", 2) {
+            val headline = data.suggestions.firstOrNull()?.takeIf { prefs.showSuggestions }
             StripCard(null, null) {
-                Icon(NavIcons.sparkle, null, Modifier.padding(end = Space.m).size(18.dp), tint = Palette.Accent)
                 Column {
+                    Text(if (data.isToday) "TODAY" else formatDate(data.date).uppercase(), style = Type.label, color = Palette.Accent)
+                    if (headline != null) Text(suggestionText(headline), style = Type.value.copy(fontSize = 22.sp, lineHeight = 28.sp), color = Palette.Text, modifier = Modifier.padding(top = Space.s))
                     val written = brief?.text?.takeIf { data.isToday && brief.date == data.date }
-                    Text(written ?: readout(data, prefs.phoneOnly), style = Type.body, color = Palette.Text)
+                    Text(written ?: readout(data, prefs.phoneOnly), style = Type.body.copy(fontSize = 15.sp, lineHeight = 22.sp), color = if (headline != null) Palette.Muted else Palette.Text, modifier = Modifier.padding(top = Space.s))
                     if (data.isToday && onBrief != null && written == null && data.sleep != null) {
                         val loading = brief?.loading == true && brief.date == data.date
                         Text(
@@ -233,15 +236,7 @@ fun TodayPage(
                 }
             }
         }
-        // What to do today sits right under the readout, in Focus too: it is the reason to open the app.
         if (prefs.showSuggestions && data.suggestions.isNotEmpty()) {
-            val first = data.suggestions.first()
-            revealItem("suggestion-0", 2) {
-                StripCard(null, null) {
-                    Icon(suggestionIcon(first.kind), null, Modifier.padding(end = Space.m).size(20.dp), tint = Palette.Accent)
-                    Text(suggestionText(first), style = Type.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 22.sp), color = Palette.Text)
-                }
-            }
             if (!prefs.focus && data.suggestions.size > 1) revealItem("suggestions-more", 3) {
                 RowGroup { data.suggestions.drop(1).forEachIndexed { i, s -> ListRow(suggestionIcon(s.kind), suggestionText(s), null, divider = i > 0) } }
             }

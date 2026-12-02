@@ -81,7 +81,7 @@ fun IntroScreen(look: ThemeChoice, onLook: (ThemeChoice) -> Unit, onDone: (focus
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-                                listOf(tokens.bgBottom, tokens.accent, tokens.orb2).forEach { c ->
+                                listOf(tokens.bgBottom, tokens.accent, if (tokens.orb2 == tokens.accent) tokens.orb3 else tokens.orb2).forEach { c ->
                                     Box(Modifier.size(22.dp).clip(CircleShape).background(c).border(1.dp, Palette.Divider, CircleShape))
                                 }
                             }
