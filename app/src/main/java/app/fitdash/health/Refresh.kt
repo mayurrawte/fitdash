@@ -17,8 +17,8 @@ data class ReadResult(val snapshot: HealthSnapshot, val full: Boolean)
 suspend fun readFresh(source: HealthSource, base: HealthSnapshot?, lastRead: Instant?, lastFullRead: Instant?, now: ZonedDateTime, onProgress: (ReadProgress) -> Unit = {}): ReadResult {
     val fullDue = base == null || lastFullRead?.let { Duration.between(it, now.toInstant()) > Duration.ofHours(Tuning.FULL_READ_HOURS) } ?: true
     val cutoff = if (fullDue) null else lastRead?.let { it.atZone(now.zone).toLocalDate().minusDays(Tuning.REREAD_DAYS).atStartOfDay(now.zone).toInstant() }
-    val fresh = source.read(now, cutoff, onProgress)
+    val fresh = source.read(now, cutoff, onProgress = onProgress)
     if (cutoff == null || base == null) return ReadResult(fresh, full = true)
-    if (fresh.windowDays != base.windowDays) return ReadResult(source.read(now, null, onProgress), full = true)
+    if (fresh.windowDays != base.windowDays) return ReadResult(source.read(now, null, onProgress = onProgress), full = true)
     return ReadResult(base.mergedWith(fresh, cutoff, now), full = false)
 }

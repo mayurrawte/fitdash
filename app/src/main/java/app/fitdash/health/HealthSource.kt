@@ -15,8 +15,9 @@ interface HealthSource {
     fun availability(): Availability
     suspend fun grantedPermissions(): Set<String>
     // `since` limits record reads to that instant onwards (aggregates still cover the whole window); null reads everything.
+    // `days` caps the window, for a quick first look before the full read.
     // `onProgress` hears each record type as it lands: types done, types in all, and the one that just finished.
-    suspend fun read(now: ZonedDateTime, since: Instant? = null, onProgress: (ReadProgress) -> Unit = {}): HealthSnapshot
+    suspend fun read(now: ZonedDateTime, since: Instant? = null, days: Long? = null, onProgress: (ReadProgress) -> Unit = {}): HealthSnapshot
     suspend fun addWater(liters: Double, at: Instant): String?
     suspend fun deleteWater(id: String): Boolean
     suspend fun addSteps(start: Instant, end: Instant, count: Long): Boolean

@@ -341,6 +341,23 @@ class TodayViewModel(
                 } else {
                     // Straight after the permission sheet there is nothing to show yet; the Welcome button must not look stuck.
                     if (_state.value !is TodayUiState.Ready) _state.value = TodayUiState.Loading
+                    // Nothing cached: show today, then the week, then the month, while the full read runs.
+                    if (raw.value == null) {
+                        val fullDays = if (source.historyPermission?.let { it in granted } == true) Tuning.HISTORY_DAYS else Tuning.BASELINE_DAYS
+                        for (days in listOf(1L, 7L, 30L).filter { it < fullDays }) {
+                            val quick = source.read(now, null, days)
+                            if (quick.sources.none { it.hasData }) continue
+                            val date = selectedDate.value ?: now.toLocalDate()
+                            val goals = currentGoals()
+                            val (augmented, built) = withContext(work) {
+                                val augmented = withEstimatedRestingHr(quick, now.zone, now.toLocalDate())
+                                augmented to build(augmented, now, date, goals, pendingWater - confirmedWater)
+                            }
+                            snapshot = augmented
+                            lastNow = now
+                            _state.value = TodayUiState.Ready(built.first, built.second, refreshing = true)
+                        }
+                    }
                     val seen = confirmedWater
                     val result = readFresh(source, raw.value, lastRead, lastFullRead, now) { _progress.value = it }
                     val read = result.snapshot

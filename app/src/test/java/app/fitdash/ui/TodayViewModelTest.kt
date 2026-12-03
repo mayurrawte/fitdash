@@ -52,6 +52,7 @@ private class FakeSource(
     var writeDelay: Long = 0,
 ) : HealthSource {
     var reads = 0
+    val quickDays = mutableListOf<Long>()
     val sinces = mutableListOf<Instant?>()
     val waterAdded = mutableListOf<Double>()
     val waterDeleted = mutableListOf<String>()
@@ -69,7 +70,12 @@ private class FakeSource(
     override val historyPermission: String? get() = history
     override fun availability() = status
     override suspend fun grantedPermissions() = granted
-    override suspend fun read(now: ZonedDateTime, since: Instant?, onProgress: (ReadProgress) -> Unit): HealthSnapshot {
+    override suspend fun read(now: ZonedDateTime, since: Instant?, days: Long?, onProgress: (ReadProgress) -> Unit): HealthSnapshot {
+        if (days != null) {
+            if (fail) error("read failed")
+            quickDays += days
+            return snapshot.copy(windowDays = days)
+        }
         reads++
         sinces += since
         progress.forEach(onProgress)
@@ -153,16 +159,16 @@ class TodayViewModelTest {
         assertEquals(TodayUiState.Failed, load(FakeSource(fail = true)).state.value)
     }
 
-    @Test fun `granting permissions shows the loading screen while the first read runs`() {
+    @Test fun `granting permissions shows today while the full read runs`() {
         val source = FakeSource(granted = emptySet(), gate = CompletableDeferred())
         val vm = TodayViewModel(source, { now }, work = Dispatchers.Main)
         vm.load()
         assertEquals(TodayUiState.NeedsPermission, vm.state.value)
         source.granted = setOf("read")
         vm.load()
-        assertEquals(TodayUiState.Loading, vm.state.value)
+        assertEquals(true, (vm.state.value as TodayUiState.Ready).refreshing)
         source.gate!!.complete(Unit)
-        assertTrue(vm.state.value is TodayUiState.Ready)
+        assertEquals(false, (vm.state.value as TodayUiState.Ready).refreshing)
     }
 
     @Test fun `read progress shows while the read runs and clears when it ends`() {
@@ -299,6 +305,24 @@ class TodayViewModelTest {
         TodayViewModel(source, { now }, work = Dispatchers.Main, store = store).load()
         assertEquals(listOf<Instant?>(null), source.sinces)
         assertEquals(now.toInstant(), store.cached!!.fullReadAt)
+    }
+
+    @Test fun `without a cache today and the week show before the full read`() {
+        val source = FakeSource()
+        TodayViewModel(source, { now }, work = Dispatchers.Main, store = MemoryStore()).load()
+        assertEquals(listOf(1L, 7L), source.quickDays)
+        source.history = "history"
+        source.granted = source.granted + "history"
+        source.quickDays.clear()
+        TodayViewModel(source, { now }, work = Dispatchers.Main, store = MemoryStore()).load()
+        assertEquals(listOf(1L, 7L, 30L), source.quickDays)
+    }
+
+    @Test fun `with a cache there are no quick reads`() {
+        val old = now.minusHours(30).toInstant()
+        val source = FakeSource()
+        TodayViewModel(source, { now }, work = Dispatchers.Main, store = MemoryStore(CachedSnapshot(withData, old, old))).load()
+        assertEquals(emptyList<Long>(), source.quickDays)
     }
 
     @Test fun `a full read is due again after a week`() {

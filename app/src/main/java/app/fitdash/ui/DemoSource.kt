@@ -13,7 +13,7 @@ object DemoSource : HealthSource {
     override val allPermissions = setOf("demo")
     override fun availability() = Availability.AVAILABLE
     override suspend fun grantedPermissions() = allPermissions
-    override suspend fun read(now: ZonedDateTime, since: Instant?, onProgress: (ReadProgress) -> Unit): HealthSnapshot = PreviewData.snapshot(now.toLocalDate())
+    override suspend fun read(now: ZonedDateTime, since: Instant?, days: Long?, onProgress: (ReadProgress) -> Unit): HealthSnapshot = PreviewData.snapshot(now.toLocalDate())
     override suspend fun addWater(liters: Double, at: Instant): String? = null
     override suspend fun deleteWater(id: String) = false
     override suspend fun addSteps(start: Instant, end: Instant, count: Long) = false

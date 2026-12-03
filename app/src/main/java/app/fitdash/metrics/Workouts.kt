@@ -86,16 +86,6 @@ fun workoutIcon(type: Int): WorkoutIcon = when (type) {
     else -> WorkoutIcon.GENERIC
 }
 
-// Share of [aStart, aEnd) that lies inside [bStart, bEnd), 0..1. Instant records (aStart == aEnd) count fully when inside.
-fun overlapFraction(aStart: Instant, aEnd: Instant, bStart: Instant, bEnd: Instant): Double {
-    if (aEnd < aStart) return 0.0
-    if (aStart == aEnd) return if (!aStart.isBefore(bStart) && !aStart.isAfter(bEnd)) 1.0 else 0.0
-    val s = maxOf(aStart, bStart)
-    val e = minOf(aEnd, bEnd)
-    if (!e.isAfter(s)) return 0.0
-    return Duration.between(s, e).toMillis().toDouble() / Duration.between(aStart, aEnd).toMillis()
-}
-
 fun workoutsOn(snapshot: HealthSnapshot, date: LocalDate, zone: ZoneId): List<Workout> =
     snapshot.workouts.filter { it.start.atZone(zone).toLocalDate() == date }.sortedBy { it.start }
 

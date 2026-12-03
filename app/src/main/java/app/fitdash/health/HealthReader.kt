@@ -39,7 +39,6 @@ import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Volume
 import app.fitdash.BuildConfig
 import app.fitdash.metrics.Tuning
-import app.fitdash.metrics.overlapFraction
 import app.fitdash.settings.NutrientKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -61,6 +60,10 @@ const val BACKGROUND_PERMISSION = HealthPermission.PERMISSION_READ_HEALTH_DATA_I
 
 // Large, high-frequency types only ever read for the last 30 days, even with the history permission.
 private val SHORT_WINDOW_TYPES: Set<KClass<out Record>> = setOf(HeartRateRecord::class, PowerRecord::class, SpeedRecord::class)
+
+// Health Connect sums these per day and per workout; their raw records (one a minute from most watches) are never read.
+private val VOLUME_TYPES: Set<KClass<out Record>> =
+    setOf(StepsRecord::class, DistanceRecord::class, TotalCaloriesBurnedRecord::class) + GENERIC_TYPES.filter { it.dailyTotal != null }.map { it.type }
 
 data class NudgeInputs(val waterLiters: Double, val stepsLastHour: Long, val latestSteps: Instant?)
 
@@ -107,13 +110,13 @@ class HealthReader(private val context: Context) : HealthSource {
 
     override suspend fun grantedPermissions(): Set<String> = client.permissionController.getGrantedPermissions()
 
-    override suspend fun read(now: ZonedDateTime, since: Instant?, onProgress: (ReadProgress) -> Unit): HealthSnapshot = withContext(Dispatchers.Default) {
+    override suspend fun read(now: ZonedDateTime, since: Instant?, days: Long?, onProgress: (ReadProgress) -> Unit): HealthSnapshot = withContext(Dispatchers.Default) {
         val granted = grantedPermissions()
         fun can(type: KClass<out Record>) = HealthPermission.getReadPermission(type) in granted
 
-        val windowDays = if (history != null && history in granted) Tuning.HISTORY_DAYS else Tuning.BASELINE_DAYS
+        val windowDays = minOf(days ?: Long.MAX_VALUE, if (history != null && history in granted) Tuning.HISTORY_DAYS else Tuning.BASELINE_DAYS)
         val longStart = now.toLocalDate().minusDays(windowDays).atStartOfDay(now.zone)
-        val shortStart = now.toLocalDate().minusDays(Tuning.BASELINE_DAYS).atStartOfDay(now.zone)
+        val shortStart = now.toLocalDate().minusDays(minOf(windowDays, Tuning.BASELINE_DAYS)).atStartOfDay(now.zone)
         fun from(start: ZonedDateTime) = maxOf(start.toInstant(), since ?: start.toInstant())
         val longRange = TimeRangeFilter.between(from(longStart), now.toInstant())
         val shortRange = TimeRangeFilter.between(from(shortStart), now.toInstant())
@@ -126,7 +129,7 @@ class HealthReader(private val context: Context) : HealthSource {
             types.map { info ->
                 async {
                     val range = if (info.type in SHORT_WINDOW_TYPES) shortRange else longRange
-                    val list = if (can(info.type)) readAllOrEmpty(info.type, range) else emptyList()
+                    val list = if (can(info.type) && info.type !in VOLUME_TYPES) readAllOrEmpty(info.type, range) else emptyList()
                     // Count and report together so the counts arrive in order.
                     synchronized(done) { onProgress(ReadProgress(done.incrementAndGet(), types.size, info.label)) }
                     info.type to list
@@ -135,10 +138,6 @@ class HealthReader(private val context: Context) : HealthSource {
         }
         onProgress(ReadProgress(types.size, types.size, "Working out your numbers"))
         val records: Map<KClass<out Record>, List<Record>> = lists
-        val sources = types.map { info ->
-            val list = lists.getValue(info.type)
-            SourceStatus(info.label, can(info.type), list.isNotEmpty(), list.map { it.metadata.dataOrigin.packageName }.toSet())
-        }
 
         val hourly = if (can(StepsRecord::class)) orEmptyList("hourly steps") {
             client.aggregateGroupByDuration(
@@ -155,10 +154,12 @@ class HealthReader(private val context: Context) : HealthSource {
             if (can(DistanceRecord::class)) add(DistanceRecord.DISTANCE_TOTAL)
             if (can(TotalCaloriesBurnedRecord::class)) add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
         }
-        val daily = if (metrics.isEmpty()) emptyList() else orEmptyList("daily activity") {
+        val dailyGroups = if (metrics.isEmpty()) emptyList() else orEmptyList("daily activity") {
             client.aggregateGroupByPeriod(
                 AggregateGroupByPeriodRequest(metrics = metrics, timeRangeFilter = longLocal, timeRangeSlicer = Period.ofDays(1)),
-            ).map {
+            )
+        }
+        val daily = dailyGroups.map {
                 DayActivity(
                     date = it.startTime.toLocalDate(),
                     steps = it.result[StepsRecord.COUNT_TOTAL] ?: 0L,
@@ -166,7 +167,6 @@ class HealthReader(private val context: Context) : HealthSource {
                     kcal = it.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0,
                 )
             }.filter { it.steps > 0 || it.distanceMeters > 0 || it.kcal > 0 }
-        }
 
         val totals = GENERIC_TYPES.filter { it.dailyTotal != null && can(it.type) }
         val dailyTotals = if (totals.isEmpty()) emptyList() else orEmptyList("daily totals") {
@@ -177,6 +177,19 @@ class HealthReader(private val context: Context) : HealthSource {
                     timeRangeSlicer = Period.ofDays(1),
                 ),
             )
+        }
+
+        val volumeMetrics: Map<KClass<out Record>, AggregateMetric<*>> = mapOf(
+            StepsRecord::class to StepsRecord.COUNT_TOTAL,
+            DistanceRecord::class to DistanceRecord.DISTANCE_TOTAL,
+            TotalCaloriesBurnedRecord::class to TotalCaloriesBurnedRecord.ENERGY_TOTAL,
+        ) + totals.associate { it.type to it.dailyTotal!!.metric }
+        val sources = types.map { info ->
+            val metric = volumeMetrics[info.type]
+            val apps = if (metric != null) {
+                (dailyGroups.map { it.result } + dailyTotals.map { it.result }).filter { metric in it }.flatMap { r -> r.dataOrigins.map { it.packageName } }.toSet()
+            } else lists.getValue(info.type).map { it.metadata.dataOrigin.packageName }.toSet()
+            SourceStatus(info.label, can(info.type), apps.isNotEmpty(), apps)
         }
 
         val waterDaily = if (can(HydrationRecord::class)) orEmptyMap("water") {
@@ -220,7 +233,7 @@ class HealthReader(private val context: Context) : HealthSource {
             skinTempDelta = records.of<SkinTemperatureRecord>().flatMap { r -> r.deltas.map { Sample(it.time, it.delta.inCelsius) } },
             hourlySteps = hourly,
             dailyActivity = daily,
-            workouts = workouts(records, rawHeartRate),
+            workouts = workouts(records.of(), rawHeartRate, now, ::can),
             generic = generic,
             sources = sources,
             waterDaily = waterDaily,
@@ -230,38 +243,43 @@ class HealthReader(private val context: Context) : HealthSource {
         )
     }
 
-    // Distance, calories and steps are the parts of already-read records that fall inside the session,
-    // so a session costs no extra Health Connect call.
-    private fun workouts(records: Map<KClass<out Record>, List<Record>>, heartRate: List<Sample>): List<Workout> {
+    // Distance, calories and steps come from one Health Connect sum per session, about a quarter second each,
+    // so only the last week's sessions get them; watches that auto-log walks write a hundred a month.
+    private suspend fun workouts(sessions: List<ExerciseSessionRecord>, heartRate: List<Sample>, now: ZonedDateTime, can: (KClass<out Record>) -> Boolean): List<Workout> = coroutineScope {
+        val totalsFrom = now.minusDays(Tuning.WEEK_DAYS).toInstant()
+        val metrics = buildSet<AggregateMetric<*>> {
+            if (can(StepsRecord::class)) add(StepsRecord.COUNT_TOTAL)
+            if (can(DistanceRecord::class)) add(DistanceRecord.DISTANCE_TOTAL)
+            if (can(ActiveCaloriesBurnedRecord::class)) add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
+            if (can(TotalCaloriesBurnedRecord::class)) add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
+        }
         // Grouped by day so a session only looks at its own days, not the whole window.
-        val distance = records.of<DistanceRecord>().groupBy { it.startTime.epochSecond / 86_400 }
-        val active = records.of<ActiveCaloriesBurnedRecord>().groupBy { it.startTime.epochSecond / 86_400 }
-        val total = records.of<TotalCaloriesBurnedRecord>().groupBy { it.startTime.epochSecond / 86_400 }
-        val steps = records.of<StepsRecord>().groupBy { it.startTime.epochSecond / 86_400 }
         val hr = heartRate.groupBy { it.time.epochSecond / 86_400 }
-        return records.of<ExerciseSessionRecord>()
+        sessions
             .filter { Duration.between(it.startTime, it.endTime) >= Duration.ofMinutes(Tuning.MIN_WORKOUT_MINUTES) }
             .sortedBy { it.startTime }
             .map { s ->
-                val days = (s.startTime.epochSecond / 86_400 - 1)..(s.endTime.epochSecond / 86_400)
-                fun <T : Record> sum(byDay: Map<Long, List<T>>, start: (T) -> Instant, end: (T) -> Instant, value: (T) -> Double): Double? =
-                    days.sumOf { d -> byDay[d].orEmpty().sumOf { overlapFraction(start(it), end(it), s.startTime, s.endTime) * value(it) } }.takeIf { it > 0 }
-                val inSession = days.flatMap { hr[it].orEmpty() }.filter { !it.time.isBefore(s.startTime) && !it.time.isAfter(s.endTime) }
-                val kcal = sum(active, { it.startTime }, { it.endTime }) { it.energy.inKilocalories }
-                    ?: sum(total, { it.startTime }, { it.endTime }) { it.energy.inKilocalories }
-                Workout(
-                    start = s.startTime,
-                    end = s.endTime,
-                    type = s.exerciseType,
-                    title = s.title?.trim()?.takeIf { it.isNotEmpty() },
-                    distanceMeters = sum(distance, { it.startTime }, { it.endTime }) { it.distance.inMeters },
-                    kcal = kcal,
-                    steps = sum(steps, { it.startTime }, { it.endTime }) { it.count.toDouble() }?.let { Math.round(it) },
-                    avgHr = inSession.takeIf { it.size >= Tuning.MIN_WORKOUT_HR_SAMPLES }?.map { it.value }?.average(),
-                    maxHr = inSession.takeIf { it.size >= Tuning.MIN_WORKOUT_HR_SAMPLES }?.maxOf { it.value },
-                    app = s.metadata.dataOrigin.packageName,
-                )
-            }
+                async {
+                    val sums = if (metrics.isEmpty() || s.endTime.isBefore(totalsFrom)) null else orNull("workout totals") {
+                        client.aggregate(AggregateRequest(metrics, TimeRangeFilter.between(s.startTime, s.endTime)))
+                    }
+                    val days = (s.startTime.epochSecond / 86_400 - 1)..(s.endTime.epochSecond / 86_400)
+                    val inSession = days.flatMap { hr[it].orEmpty() }.filter { !it.time.isBefore(s.startTime) && !it.time.isAfter(s.endTime) }
+                    Workout(
+                        start = s.startTime,
+                        end = s.endTime,
+                        type = s.exerciseType,
+                        title = s.title?.trim()?.takeIf { it.isNotEmpty() },
+                        distanceMeters = sums?.get(DistanceRecord.DISTANCE_TOTAL)?.inMeters?.takeIf { it > 0 },
+                        kcal = sums?.get(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inKilocalories?.takeIf { it > 0 }
+                            ?: sums?.get(TotalCaloriesBurnedRecord.ENERGY_TOTAL)?.inKilocalories?.takeIf { it > 0 },
+                        steps = sums?.get(StepsRecord.COUNT_TOTAL)?.takeIf { it > 0 },
+                        avgHr = inSession.takeIf { it.size >= Tuning.MIN_WORKOUT_HR_SAMPLES }?.map { it.value }?.average(),
+                        maxHr = inSession.takeIf { it.size >= Tuning.MIN_WORKOUT_HR_SAMPLES }?.maxOf { it.value },
+                        app = s.metadata.dataOrigin.packageName,
+                    )
+                }
+            }.awaitAll()
     }
 
     // A small live read for the reminder worker: today's water, the last hour's steps, and when steps last came in.

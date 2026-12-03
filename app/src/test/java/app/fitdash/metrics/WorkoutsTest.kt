@@ -28,16 +28,6 @@ class WorkoutsTest {
         assertEquals(WeekWorkouts(0, 0), weekWorkouts(snap, TODAY.minusDays(10), IST))
     }
 
-    @Test fun `overlap fraction`() {
-        val s = at(TODAY, 10)
-        val e = at(TODAY, 11)
-        assertEquals(1.0, overlapFraction(at(TODAY, 10, 10), at(TODAY, 10, 50), s, e), 1e-9)
-        assertEquals(0.5, overlapFraction(at(TODAY, 9, 30), at(TODAY, 10, 30), s, e), 1e-9)
-        assertEquals(0.0, overlapFraction(at(TODAY, 8), at(TODAY, 9), s, e), 1e-9)
-        assertEquals(1.0, overlapFraction(at(TODAY, 10, 30), at(TODAY, 10, 30), s, e), 1e-9)
-        assertEquals(0.0, overlapFraction(at(TODAY, 12), at(TODAY, 12), s, e), 1e-9)
-    }
-
     @Test fun `pace only for foot sports with a distance`() {
         assertEquals(360.0, paceSecondsPerKm(w(7, 0, 7, 30, distance = 5000.0))!!, 1e-9)
         assertNull(paceSecondsPerKm(w(7, 0, 7, 30, type = ExerciseType.BIKING, distance = 5000.0)))
