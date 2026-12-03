@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -116,6 +117,8 @@ import app.fitdash.ui.theme.LocalTheme
 import app.fitdash.ui.theme.Motion
 import app.fitdash.ui.theme.Palette
 import app.fitdash.ui.theme.Space
+import app.fitdash.settings.ThemeChoice
+import app.fitdash.ui.LookChoices
 import app.fitdash.ui.theme.Tint
 import app.fitdash.ui.theme.Type
 import app.fitdash.ui.theme.noteCase
@@ -153,6 +156,8 @@ fun TodayPage(
     brief: Brief? = null,
     onBrief: (() -> Unit)? = null,
     onDismissWeekReview: () -> Unit = {},
+    onLook: (ThemeChoice) -> Unit = {},
+    onLooksSeen: () -> Unit = {},
 ) {
     val r = data.readiness
     val score = (r as? ReadinessResult.Ready)?.score
@@ -203,6 +208,14 @@ fun TodayPage(
             )
         }
         if (data.isToday && !prefs.phoneOnly) item(key = "sync") { SyncRow(data, onSync, refreshing, progress, chrome.error) }
+        if (data.isToday && !prefs.looksSeen) item(key = "looks") {
+            Column(Modifier.padding(horizontal = Space.xl, vertical = Space.xs).clip(RoundedCornerShape(24.dp)).background(Palette.ChipStrong).padding(Space.l)) {
+                Text("New: three looks", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = Palette.Text)
+                Text("Tap one to try it. You can change it later in Settings.", style = Type.small, color = Palette.Muted, modifier = Modifier.padding(top = 4.dp))
+                LookChoices(prefs.theme, onLook)
+                TextButton(onClick = onLooksSeen, modifier = Modifier.align(Alignment.End).padding(top = 4.dp)) { Text("Done", color = Palette.Text) }
+            }
+        }
         if (data.isToday && prefs.morningAlert) morningAlert(data.vitals, data.heart, data.series, data.date).forEach { r ->
             revealItem("alert-${r.label}", 0) {
                 val range = r.range!!

@@ -201,7 +201,7 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
         if (!settings.nameAsked) {
             NameScreen { name -> store.update { it.copy(name = name, nameAsked = true) } }
         } else if (!settings.introSeen) {
-            IntroScreen(settings.theme, { look -> store.update { it.copy(theme = look) } }, { on -> store.update { it.copy(morningAlert = on) } }) { focus -> store.update { it.copy(focus = focus, introSeen = true) } }
+            IntroScreen(settings.theme, { look -> store.update { it.copy(theme = look) } }, { on -> store.update { it.copy(morningAlert = on) } }) { focus -> store.update { it.copy(focus = focus, introSeen = true, looksSeen = true) } }
         } else {
             when (val s = state) {
                 TodayUiState.Loading -> LoadingScreen(firstRun = true, progressFlow = vm.progress)

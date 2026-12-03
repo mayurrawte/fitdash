@@ -179,7 +179,11 @@ fun PagerScreen(
                 ThemedBackground()
                 HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
                     when (page) {
-                        0 -> TodayPage(data, chrome, goTo, onSelectDate, { sharing = true }, askAi, settings.miles, { workout = it }, onSync, state.refreshing, progress, brief.collectAsState().value, onBrief) { store.update { it.copy(weekReviewSeen = today) } }
+                        0 -> TodayPage(data, chrome, goTo, onSelectDate, { sharing = true }, askAi, settings.miles, { workout = it }, onSync, state.refreshing, progress, brief.collectAsState().value, onBrief,
+                            onDismissWeekReview = { store.update { it.copy(weekReviewSeen = today) } },
+                            onLook = { look -> store.update { it.copy(theme = look) } },
+                            onLooksSeen = { store.update { it.copy(looksSeen = true) } },
+                        )
                         1 -> SleepPage(data, chrome)
                         2 -> ActivityPage(data, chrome, settings.miles, { workout = it })
                         3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep)

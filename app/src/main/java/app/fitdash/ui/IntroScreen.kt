@@ -80,25 +80,7 @@ fun IntroScreen(look: ThemeChoice, onLook: (ThemeChoice) -> Unit, onMorning: (Bo
                 } else if (page == SLIDES.size) {
                     // Picking a look recolours the whole app at once, so the choice previews itself.
                     Text("Pick your look", style = Type.title, color = Palette.Text, textAlign = TextAlign.Center)
-                    LOOKS.forEach { (choice, tokens, line) ->
-                        val on = choice == look
-                        Row(
-                            Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(18.dp)).background(Palette.Card)
-                                .border(if (on) 2.dp else 1.dp, if (on) Palette.Text else Palette.Divider, RoundedCornerShape(18.dp))
-                                .selectable(on, role = Role.RadioButton) { onLook(choice) }.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-                                listOf(tokens.bgBottom, tokens.accent, if (tokens.orb2 == tokens.accent) tokens.orb3 else tokens.orb2).forEach { c ->
-                                    Box(Modifier.size(22.dp).clip(CircleShape).background(c).border(1.dp, Palette.Divider, CircleShape))
-                                }
-                            }
-                            Column(Modifier.padding(start = 14.dp)) {
-                                Text(choice.label, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = Palette.Text)
-                                Text(line, style = Type.small, color = Palette.Muted)
-                            }
-                        }
-                    }
+                    LookChoices(look, onLook)
                     Text("You can change this in Settings.", style = Type.small, color = Palette.Faint, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 16.dp))
                 } else if (page == SLIDES.size + 1) {
                     Box(Modifier.size(96.dp).clip(CircleShape).background(Palette.ChipStrong), contentAlignment = Alignment.Center) {
@@ -140,6 +122,30 @@ fun IntroScreen(look: ThemeChoice, onLook: (ThemeChoice) -> Unit, onMorning: (Bo
                 if (pager.currentPage < SLIDES.size) Text("Skip", color = Palette.Muted)
             }
             TextButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }) { Text("Next", color = Palette.Accent) }
+        }
+    }
+}
+
+// The looks as radio rows; picking one recolours the whole app at once, so the choice previews itself.
+@Composable
+fun LookChoices(look: ThemeChoice, onLook: (ThemeChoice) -> Unit) {
+    LOOKS.forEach { (choice, tokens, line) ->
+        val on = choice == look
+        Row(
+            Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(18.dp)).background(Palette.Card)
+                .border(if (on) 2.dp else 1.dp, if (on) Palette.Text else Palette.Divider, RoundedCornerShape(18.dp))
+                .selectable(on, role = Role.RadioButton) { onLook(choice) }.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                listOf(tokens.bgBottom, tokens.accent, if (tokens.orb2 == tokens.accent) tokens.orb3 else tokens.orb2).forEach { c ->
+                    Box(Modifier.size(22.dp).clip(CircleShape).background(c).border(1.dp, Palette.Divider, CircleShape))
+                }
+            }
+            Column(Modifier.padding(start = 14.dp)) {
+                Text(choice.label, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = Palette.Text)
+                Text(line, style = Type.small, color = Palette.Muted)
+            }
         }
     }
 }

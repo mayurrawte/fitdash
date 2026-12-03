@@ -48,6 +48,8 @@ data class Settings(
     // Focus shows only recovery, sleep, steps and water on Today; off is the full dashboard.
     val focus: Boolean = true,
     val introSeen: Boolean = false,
+    // People updating from before the three looks get a card on Today until they pick one or close it.
+    val looksSeen: Boolean = false,
 )
 
 class SettingsStore(context: Context) {
@@ -87,6 +89,7 @@ class SettingsStore(context: Context) {
         phoneOnly = prefs.getBoolean("phoneOnly", false),
         focus = prefs.getBoolean("focus", true),
         introSeen = prefs.getBoolean("introSeen", false),
+        looksSeen = prefs.getBoolean("looksSeen", false),
     )
 
     fun update(change: (Settings) -> Settings) {
@@ -104,7 +107,8 @@ class SettingsStore(context: Context) {
             .putString("theme", s.theme.name)
             .putInt("proteinGoalG", s.proteinGoalG).putInt("bedtimeMinutes", s.bedtimeTarget?.let { it.hour * 60 + it.minute } ?: -1)
             .putBoolean("morningAlert", s.morningAlert).putLong("weekReviewSeen", s.weekReviewSeen?.toEpochDay() ?: 0L)
-            .putBoolean("phoneOnly", s.phoneOnly).putBoolean("focus", s.focus).putBoolean("introSeen", s.introSeen).apply()
+            .putBoolean("phoneOnly", s.phoneOnly).putBoolean("focus", s.focus).putBoolean("introSeen", s.introSeen)
+            .putBoolean("looksSeen", s.looksSeen).apply()
         _flow.value = s
     }
 
