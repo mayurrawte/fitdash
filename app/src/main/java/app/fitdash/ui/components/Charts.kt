@@ -54,6 +54,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.drawText
 import app.fitdash.metrics.lineRuns
 import app.fitdash.ui.formatNumber
+import app.fitdash.ui.formatTime
+import app.fitdash.ui.LocalPrefs
+import java.time.ZoneId
 import app.fitdash.ui.dayLetter
 import java.time.LocalDate
 import androidx.compose.material3.Icon
@@ -195,7 +198,14 @@ fun Hypnogram(key: String, stages: List<SleepStage>, modifier: Modifier = Modifi
     val measurer = rememberTextMeasurer()
     val labelStyle = Type.tiny
     val lanes = listOf("AWAKE", "REM", "LIGHT", "DEEP")
-    Canvas(modifier.fillMaxWidth().height(104.dp)) {
+    // Press anywhere to read the stage under the finger and when it ran.
+    val (scrub, scrubModifier) = rememberScrub(SCRUB_SLICES)
+    val clock24 = LocalPrefs.current.clock24
+    val bubbleFill = Palette.Text
+    val bubbleText = Palette.Background
+    val bubbleStyle = Type.tiny.copy(fontWeight = FontWeight.Medium)
+    val cursor = Palette.Faint
+    Canvas(modifier.fillMaxWidth().height(104.dp).then(if (colours == null) scrubModifier else Modifier)) {
         if (stages.isEmpty()) return@Canvas
         val sorted = stages.sortedBy { it.start }
         val start = sorted.first().start
@@ -229,8 +239,19 @@ fun Hypnogram(key: String, stages: List<SleepStage>, modifier: Modifier = Modifi
                 prevX = x1
             }
         }
+        scrub.value?.let { slice ->
+            val at = start.plusSeconds((total * (slice + 0.5f) / SCRUB_SLICES).toLong())
+            val st = sorted.lastOrNull { !it.start.isAfter(at) && it.end.isAfter(at) } ?: return@let
+            val x = labelW + (slice + 0.5f) / SCRUB_SLICES * w
+            val zone = ZoneId.systemDefault()
+            drawLine(cursor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+            val text = "${lanes[stageRow(st.type)]} · ${formatTime(st.start, zone, clock24)}–${formatTime(st.end, zone, clock24)}"
+            drawBubble(measurer, text, bubbleStyle, x, laneH * stageRow(st.type) + laneH / 2 - blockH / 2, bubbleFill, bubbleText)
+        }
     }
 }
+
+private const val SCRUB_SLICES = 240
 
 @Composable
 fun TrendLine(key: String, values: List<Double>, modifier: Modifier = Modifier, baseline: Double? = null) {
@@ -361,6 +382,7 @@ fun GapLine(
     second: List<Double?>? = null,
     showMinMax: Boolean = true,
     color: Color = Palette.Accent,
+    readout: ((Int) -> String)? = null,
 ) {
     val known = values.filterNotNull() + second.orEmpty().filterNotNull()
     if (known.size < 2) {
@@ -377,8 +399,12 @@ fun GapLine(
     val lo = all.min()
     val hi = all.max()
     val span = (hi - lo).takeIf { it > 0 } ?: 1.0
+    val (scrub, scrubModifier) = rememberScrub(values.size)
+    val bubbleFill = Palette.Text
+    val bubbleText = Palette.Background
+    val bubbleStyle = Type.tiny.copy(fontWeight = FontWeight.Medium)
     Spacer(
-        modifier.drawWithCache {
+        modifier.then(if (readout != null) scrubModifier else Modifier).drawWithCache {
             val labelWidth = if (showMinMax) 34.dp.toPx() else 0f
             val w = size.width - labelWidth
             val pad = 4.dp.toPx()
@@ -414,6 +440,14 @@ fun GapLine(
                             drawCircle(color, 2.5.dp.toPx(), Offset(x(i, values.size), y(v)))
                         }
                     }
+                }
+                val sel = scrub.value?.let { s -> values.indices.filter { values[it] != null }.minByOrNull { kotlin.math.abs(it - s) } }
+                if (sel != null && readout != null) {
+                    val sx = x(sel, values.size)
+                    val sy = y(values[sel]!!)
+                    drawLine(faint, Offset(sx, 0f), Offset(sx, size.height), 1.dp.toPx())
+                    drawCircle(color, 4.dp.toPx(), Offset(sx, sy))
+                    drawBubble(measurer, readout(sel), bubbleStyle, sx, sy, bubbleFill, bubbleText)
                 }
                 if (showMinMax) {
                     drawText(maxText, muted, Offset(w + 6.dp.toPx(), y(hi) - maxText.size.height / 2))

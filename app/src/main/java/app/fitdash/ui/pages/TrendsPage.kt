@@ -134,7 +134,7 @@ fun TrendsPage(data: TodayData, chrome: PageChrome) {
             val estimated = days.any { it.restingHr != null && it.date in data.estimatedRestingHrDates }
             revealItem("rhr-$range", 3) {
                 SectionCard("RESTING HR", trailing = "avg ${rhr.filterNotNull().average().roundToInt()} bpm" + if (estimated) " · est." else "", onClick = opener(MetricKind.RESTING_HR), description = "Resting heart rate details") {
-                    GapLine("rhr-$range", rhr, Modifier.fillMaxWidth().height(74.dp))
+                    GapLine("rhr-$range", rhr, Modifier.fillMaxWidth().height(74.dp), readout = { i -> (if (sixMonths) "Week of ${formatDate(weekStarts[i])}" else formatDate(days[i].date)) + " · ${rhr[i]?.roundToInt() ?: "—"} bpm" })
                     AxisRow(letters)
                 }
             }
@@ -143,7 +143,7 @@ fun TrendsPage(data: TodayData, chrome: PageChrome) {
         if (hrv.count { it != null } >= 2) {
             revealItem("hrv-$range", 4) {
                 SectionCard("HRV", trailing = "avg ${hrv.filterNotNull().average().roundToInt()} ms", onClick = opener(MetricKind.HRV), description = "HRV details") {
-                    GapLine("hrv-$range", hrv, Modifier.fillMaxWidth().height(74.dp))
+                    GapLine("hrv-$range", hrv, Modifier.fillMaxWidth().height(74.dp), readout = { i -> (if (sixMonths) "Week of ${formatDate(weekStarts[i])}" else formatDate(days[i].date)) + " · ${hrv[i]?.roundToInt() ?: "—"} ms" })
                     AxisRow(letters)
                 }
             }
