@@ -35,6 +35,7 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.appwidget.updateAll
 import androidx.health.connect.client.HealthConnectClient
 import app.fitdash.BuildConfig
+import app.fitdash.billing.Premium
 import app.fitdash.health.HealthSnapshot
 import app.fitdash.health.SourceStatus
 import app.fitdash.metrics.Gender
@@ -135,7 +137,16 @@ fun SettingsSheet(
     ) {
         LazyColumn(contentPadding = PaddingValues(bottom = Space.xxl), verticalArrangement = Arrangement.spacedBy(Space.l)) {
             if (BuildConfig.DEBUG || BuildConfig.FLAVOR == "play") item {
-                RowGroup { ListRow(NavIcons.sparkle, "fitdash Premium", "Morning brief and patterns", onClick = { showPremium = true }) }
+                // Until the subscription is on sale in Play, the row only says it is coming.
+                val onSale = Premium.product.collectAsStateWithLifecycle().value != null || BuildConfig.DEBUG
+                RowGroup {
+                    ListRow(
+                        NavIcons.sparkle,
+                        "fitdash Premium",
+                        if (onSale) "Morning brief and patterns" else "Coming soon: a morning brief and patterns",
+                        onClick = if (onSale) { { showPremium = true } } else null,
+                    )
+                }
             }
             item {
                 SectionCard("Goals") {

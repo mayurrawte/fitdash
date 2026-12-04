@@ -1,0 +1,7 @@
+Three looks to choose from: Calm, Night and Bold. Pick one in Settings → Theme.
+Opens much faster: today shows in seconds, the rest loads behind it.
+Touch the heart rate, HRV and sleep charts to read exact values.
+A morning summary notification once last night's sleep syncs.
+Insight of the day, from your last 30 days.
+New app icon.
+Coming soon: Premium, with a short written brief each morning.
