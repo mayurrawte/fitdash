@@ -22,6 +22,7 @@ import android.os.SystemClock
 import android.view.animation.DecelerateInterpolator
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.activity.ComponentActivity
@@ -88,6 +89,13 @@ private const val SPLASH_EXIT_MILLIS = 500L
 
 class MainActivity : ComponentActivity() {
     private val splashStart = SystemClock.uptimeMillis()
+    private var lightBars = true
+
+    // Removing the splash puts back the system theme's bar icons (white in dark mode), even on the light looks.
+    private fun restoreBars() = WindowCompat.getInsetsController(window, window.decorView).run {
+        isAppearanceLightStatusBars = lightBars
+        isAppearanceLightNavigationBars = lightBars
+    }
     // The page a widget tap opened us on, for a cold start and for onNewIntent alike.
     private val openPage = MutableStateFlow<Int?>(null)
 
@@ -109,9 +117,9 @@ class MainActivity : ComponentActivity() {
             // The system splash can arrive without an icon view (seen on Pixel when relaunched from recents); the library then throws.
             val icon = runCatching { provider.iconView }.getOrNull()
             view.animate().alpha(0f).setDuration(SPLASH_EXIT_MILLIS).setInterpolator(DecelerateInterpolator())
-                .withEndAction { if (icon == null) provider.remove() }.start()
+                .withEndAction { if (icon == null) { provider.remove(); restoreBars() } }.start()
             icon?.animate()?.scaleX(1.35f)?.scaleY(1.35f)?.alpha(0f)?.setDuration(SPLASH_EXIT_MILLIS)?.setInterpolator(DecelerateInterpolator())
-                ?.withEndAction { provider.remove() }?.start()
+                ?.withEndAction { provider.remove(); restoreBars() }?.start()
         }
         setContent {
             val store = SettingsStore.get(this@MainActivity)
@@ -128,6 +136,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             LaunchedEffect(dark) {
+                lightBars = !dark
                 val bars = if (dark) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
                 (this@MainActivity as ComponentActivity).enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
