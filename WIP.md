@@ -1,5 +1,21 @@
 # WIP — handoff
 
+## 3–4 Dec 2026: Pixel 9a testing on `speed` (still not pushed)
+
+Commits since 9978edc (local only):
+- af63875: on first run with no cache, Today shows after a 1-day read (about 6 s on the Pixel), then a 7-day read, then a 30-day read, while the full read runs. Steps, distance, calories and the other daily-total types are no longer read as raw records; their totals and sources come from aggregates. Per-workout totals are aggregated only for the last 7 days.
+- d79fd5a: a "New: three looks" card on Today for people updating (`looksSeen` pref), until they pick a look or tap Done. Mayur picked Bold.
+- df7822d: touch read-outs on the resting HR and HRV trend lines and the sleep stages chart.
+
+Uncommitted: temporary `fitdashT` timing logs in `health/HealthReader.kt` (in readAllOrEmpty, plus "aggregates done"). Remove them before committing.
+
+Open problem: the full 180-day read (days=null) still had not finished after more than 3 minutes, so `files/snapshot.bin` never saves. Health Connect keeps serving 5000-record pages at about 0.8 s each, so one type still holds a huge number of records (heart rate is the likely one). Next: with the phone unlocked and fitdash open (switch on Developer options → Stay awake, or `adb shell svc power stayon usb`), run `logcat -v time fitdashT:W fitdash:W '*:S'` during a cold start, find the heavy type, then cap it or save the snapshot in steps. Then remove the logs and commit. Also: the looks card is tall, and its Done button can sit behind the bottom bar.
+
+Learned on the device:
+- Health Connect reads only work while the app is in front and the phone is unlocked. Otherwise they throw SecurityException ("from other applications", or "Caller requires READ_HEART_RATE"). A failed background full read once saved an empty snapshot (1942 bytes).
+- Health Connect can wedge for one app (reads hang, its rate-limiter entry in `dumpsys healthconnect` stops updating), likely after a huge read was cut off by reinstalls. Restarting the phone fixed it.
+- Pixel serial 58281XEBF6BD93. Always set ANDROID_SERIAL, because the `sitekitab` emulator is also attached.
+
 ## 2–3 Dec 2026: premium revamp on branch `speed` (worktree ~/thepsygeek/fitdash-speed), nothing pushed
 
 Goal (Mayur): a full Android competitor to Bevel (iPhone only). Premium at ₹49/month for the first 12 months, then ₹99 (yearly ₹399 first year, then ₹799), honest intro offer. AI brief on Claude Haiku 5.5, used sparingly; deep questions go to the user's own Gemini/ChatGPT through Ask AI. Morning summary notification as the daily trigger (Hooked).
