@@ -14,7 +14,10 @@ Four swipeable pages:
 Also included:
 
 - Day picker: look back at any recent day.
-- Two themes: Midnight Teal and Graphite.
+- Three looks: Calm, Night and Bold, or Auto to follow your phone.
+- Morning summary: one notification once last night's sleep has synced.
+- Insight of the day, drawn from your last 30 days.
+- Touch any trend chart to read the exact value for a day.
 - Share day: turn the day into an image and send it wherever you choose.
 - Ask AI: build a plain-text summary of your recent data and hand it to the AI app of your choice. You pick the app; fitdash hands the text or image to it.
 - Data sources: see which Health Connect data types fitdash can read and which apps supplied them.
@@ -23,7 +26,7 @@ PRIVACY
 
 - Internet is used only for Google Play billing and, with Premium (coming soon), to send the day's numbers (never your name or raw records) for your morning brief.
 - No account, no sign-in, no server.
-- fitdash writes only the water and height you enter yourself. It never changes or deletes any other data. Undo deletes only the water entry you just added.
+- fitdash writes only what you enter yourself (water, height, sleep, protein and caffeine) and, in Phone only mode, the steps your phone counts. It never changes or deletes any other data.
 - No analytics, advertising, crash reporting or trackers.
 - Data only leaves your phone when you choose to share it. Ask AI and Share day use the standard Android share sheet, and you choose the destination each time. The summary and image contain health metrics, so the app you pick handles them under its own privacy policy.
 - So it opens instantly, fitdash keeps a copy of the data it last read from Health Connect in its private app storage. Other apps can't read it, backup is off, and clearing storage or uninstalling removes it.
