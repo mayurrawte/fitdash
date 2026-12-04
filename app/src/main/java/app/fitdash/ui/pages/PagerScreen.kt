@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import app.fitdash.settings.JournalStore
+import app.fitdash.settings.RoutineStore
 import app.fitdash.settings.NutrientKind
 import app.fitdash.settings.Settings
 import app.fitdash.settings.SettingsStore
@@ -119,6 +120,7 @@ fun PagerScreen(
     var workout by remember { mutableStateOf<Workout?>(null) }
     val settings by store.flow.collectAsState()
     val journal = remember { JournalStore.get(context) }
+    val routine by remember { RoutineStore.get(context) }.flow.collectAsState()
     val today = if (data.isToday) data.date else LocalDate.now()
 
     LaunchedEffect(openPage) {
@@ -175,10 +177,10 @@ fun PagerScreen(
                 ThemedBackground()
                 HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
                     when (page) {
-                        0 -> TodayPage(data, chrome, goTo, onSelectDate, { sharing = true }, askAi, settings.miles, { workout = it }, onSync, state.refreshing, progress) { store.update { it.copy(weekReviewSeen = today) } }
+                        0 -> TodayPage(data, chrome, goTo, onSelectDate, { sharing = true }, askAi, settings.miles, { workout = it }, onSync, state.refreshing, progress, { store.update { it.copy(weekReviewSeen = today) } }) { RoutinePrompt(routine, data.date, journal) }
                         1 -> SleepPage(data, chrome)
                         2 -> ActivityPage(data, chrome, settings.miles, { workout = it })
-                        3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep)
+                        3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep, routine = routine)
                         else -> TrendsPage(data, chrome)
                     }
                 }

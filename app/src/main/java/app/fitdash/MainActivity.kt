@@ -151,7 +151,7 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
     val settings by store.flow.collectAsStateWithLifecycle()
     val page by openPage.collectAsStateWithLifecycle()
     LaunchedEffect(settings.backgroundRefresh, settings.phoneOnly) { BackgroundRefresh.apply(context.applicationContext, settings.backgroundRefresh || settings.phoneOnly) }
-    LaunchedEffect(settings.waterReminders, settings.moveNudge, settings.morningAlert) { Reminders.apply(context.applicationContext, settings.waterReminders || settings.moveNudge || settings.morningAlert) }
+    LaunchedEffect(settings.waterReminders, settings.moveNudge, settings.morningAlert, settings.routineReminders) { Reminders.apply(context.applicationContext, settings.waterReminders || settings.moveNudge || settings.morningAlert || settings.routineReminders) }
     val state by vm.state.collectAsStateWithLifecycle()
     val askPermissions = rememberLauncherForActivityResult(PermissionController.createRequestPermissionResultContract()) { vm.load() }
 

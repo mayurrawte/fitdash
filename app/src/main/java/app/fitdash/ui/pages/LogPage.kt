@@ -53,6 +53,12 @@ import app.fitdash.metrics.wakingWindow
 import app.fitdash.metrics.waterDue
 import app.fitdash.settings.JournalStore
 import app.fitdash.settings.NutrientKind
+import app.fitdash.settings.RoutineSlot
+import app.fitdash.metrics.ROUTINE_SKIPPED
+import app.fitdash.metrics.routineDone
+import app.fitdash.metrics.routineFor
+import app.fitdash.metrics.routineProgress
+import app.fitdash.metrics.suggestedOption
 import app.fitdash.settings.Tag
 import app.fitdash.ui.LocalPrefs
 import app.fitdash.ui.clock
@@ -83,6 +89,11 @@ import java.time.ZonedDateTime
 
 private const val UNDO_MILLIS = 3000L
 
+private val routineIcon = mapOf(
+    "steps" to NavIcons.walk, "active" to NavIcons.flame, "sleep" to NavIcons.moonSmall,
+    "water" to NavIcons.drop, "protein" to NavIcons.bolt, "workout" to NavIcons.strength,
+)
+
 private val tagIcon = mapOf(
     Tag.LATE_CAFFEINE to NavIcons.cup, Tag.ALCOHOL to NavIcons.wine, Tag.LATE_MEAL to NavIcons.meal,
     Tag.ILLNESS to NavIcons.thermometer, Tag.TRAVEL to NavIcons.plane, Tag.SCREEN_IN_BED to NavIcons.phone,
@@ -103,12 +114,16 @@ fun LogPage(
     onAddSleep: (Instant, Instant) -> Unit = { _, _ -> },
     onRemoveSleep: () -> Unit = {},
     initialSegment: Int = 0,
+    routine: List<RoutineSlot> = emptyList(),
 ) {
     val prefs = LocalPrefs.current
     val haptic = LocalHapticFeedback.current
-    val segments = if (BuildConfig.FLAVOR == "play") listOf("Water", "Sleep", "Tags") else listOf("Water", "Sleep", "Protein", "Caffeine", "Tags")
+    val slots = routineFor(routine, data.date)
+    val segments = listOfNotNull("Routine".takeIf { slots.isNotEmpty() }) +
+        if (BuildConfig.FLAVOR == "play") listOf("Water", "Sleep", "Tags") else listOf("Water", "Sleep", "Protein", "Caffeine", "Tags")
     // Without a watch, typing in last night's sleep is the main thing to do here.
-    var segment by rememberSaveable { mutableIntStateOf(if (prefs.phoneOnly && initialSegment == 0) 1 else initialSegment) }
+    var segment by rememberSaveable(segments.size) { mutableIntStateOf(if (slots.isEmpty() && prefs.phoneOnly && initialSegment == 0) 1 else initialSegment) }
+    var choosing by remember { mutableStateOf<RoutineSlot?>(null) }
     val kind = when (segments[segment]) {
         "Protein" -> NutrientKind.PROTEIN
         "Caffeine" -> NutrientKind.CAFFEINE
@@ -144,7 +159,45 @@ fun LogPage(
     Box(Modifier.fillMaxSize()) {
         PageColumn(chrome, accent = Palette.Rem) {
             item(key = "segments") { SegmentedControl(segments, segment, { segment = it }) }
-            if (segments[segment] == "Water") {
+            if (segments[segment] == "Routine") {
+                val done = slots.count { routineDone(it, data, day) }
+                revealItem("routine", 0) {
+                    HeroCard(null, "Routine", tint = Tint.SAND) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            MiniRing("routine", done.toFloat() / slots.size, Palette.Text, diameter = 72.dp, stroke = 7.dp)
+                            Column(Modifier.padding(start = Space.l)) {
+                                NumberWithUnits(listOf(done.toString() to "of ${slots.size}"), style = Type.hero)
+                                Text(if (data.isToday) "Done today" else "Done on ${formatDate(data.date)}", style = Type.body, color = Palette.Muted)
+                            }
+                        }
+                    }
+                }
+                if (data.isToday) item(key = "routine-prompt") { RoutinePrompt(routine, data.date, journal) }
+                item(key = "routine-slots") {
+                    RowGroup {
+                        slots.forEachIndexed { i, slot ->
+                            val progress = routineProgress(slot, data, day)
+                            val detail = when {
+                                progress != null && slot.auto == "sleep" -> "${formatHoursShort(progress)} of ${formatHoursShort(slot.target ?: 1.0)}"
+                                progress != null -> "${progress.roundToInt()} of ${(slot.target ?: 1.0).roundToInt()}"
+                                day?.routine?.get(slot.id) == ROUTINE_SKIPPED -> "Not today"
+                                else -> day?.routine?.get(slot.id)?.takeIf { it.isNotEmpty() } ?: suggestedOption(slot, data.date)?.name ?: slot.note
+                            }
+                            ListRow(
+                                routineIcon[slot.auto] ?: if (slot.options.isEmpty()) NavIcons.clock else NavIcons.meal,
+                                slot.title, listOfNotNull(slot.time, detail).joinToString(" · ").takeIf { it.isNotEmpty() },
+                                onClick = when {
+                                    progress != null -> null
+                                    slot.options.isNotEmpty() -> ({ choosing = slot })
+                                    else -> ({ journal.setRoutine(data.date, slot.id, if (slot.id in day?.routine.orEmpty()) null else "") })
+                                },
+                                trailing = if (routineDone(slot, data, day)) ({ Icon(NavIcons.check, "Done", Modifier.size(20.dp), tint = Palette.Accent) }) else null,
+                                divider = i > 0,
+                            )
+                        }
+                    }
+                }
+            } else if (segments[segment] == "Water") {
                 revealItem("water", 0) {
                     HeroCard(null, "Water", tint = Tint.WATER) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -328,6 +381,7 @@ fun LogPage(
             }
         }
     }
+    choosing?.let { RoutineChoices(it, data.date, journal) { choosing = null } }
     picking?.let { isBed ->
         TimeDialog(if (isBed) "WENT TO BED" else "WOKE UP", if (isBed) bed else wake, prefs.clock24, onDismiss = { picking = null }) { t ->
             if (isBed) bed = t else wake = t

@@ -36,6 +36,28 @@ class JournalStoreTest {
         assertEquals(a.flow.value, b.flow.value)
     }
 
+    @Test fun `a routine pasted from an AI reply is read out of its code fence and kept`() = runTest {
+        val f = File(tmp.root, "routine.json"); val a = RoutineStore(f, CoroutineScope(StandardTestDispatcher(testScheduler)))
+        assertTrue(a.import("Here you go:\n```json\n{\"slots\":[{\"id\":\"walk\",\"title\":\"Walk\",\"time\":\"20:15\"}]}\n```"))
+        assertTrue(!a.import("Sorry, I can't help with that."))
+        advanceUntilIdle()
+        val b = RoutineStore(f, CoroutineScope(StandardTestDispatcher(testScheduler)))
+        advanceUntilIdle()
+        assertEquals(listOf("walk"), b.flow.value.map { it.id })
+    }
+
+    @Test fun `routine picks round trip and clearing the last one drops the day`() = runTest {
+        val f = tmp.newFile(); val a = JournalStore(f, CoroutineScope(StandardTestDispatcher(testScheduler)))
+        a.setRoutine(TODAY, "drink", "Chia water"); a.setRoutine(TODAY, "vitd", "")
+        advanceUntilIdle()
+        val b = JournalStore(f, CoroutineScope(StandardTestDispatcher(testScheduler)))
+        advanceUntilIdle()
+        assertEquals(mapOf("drink" to "Chia water", "vitd" to ""), b.flow.value[TODAY]?.routine)
+        b.setRoutine(TODAY, "drink", null); b.setRoutine(TODAY, "vitd", null)
+        advanceUntilIdle()
+        assertNull(b.flow.value[TODAY])
+    }
+
     @Test fun `remove drops the entry and empty days vanish`() = runTest {
         val s = JournalStore(tmp.newFile(), CoroutineScope(StandardTestDispatcher(testScheduler))); val t = at(TODAY, 9)
         s.add(TODAY, NutrientKind.CAFFEINE, Entry(t, 95.0, null)); s.remove(TODAY, NutrientKind.CAFFEINE, t)

@@ -140,6 +140,7 @@ fun TodayPage(
     refreshing: Boolean = false,
     progress: StateFlow<ReadProgress?> = MutableStateFlow(null),
     onDismissWeekReview: () -> Unit = {},
+    routinePrompt: @Composable () -> Unit = {},
 ) {
     val r = data.readiness
     val score = (r as? ReadinessResult.Ready)?.score
@@ -188,6 +189,7 @@ fun TodayPage(
                 enabled = { it <= chrome.today && it >= chrome.today.minusDays(chrome.daysBack) },
             )
         }
+        if (data.isToday) item(key = "routine-prompt") { routinePrompt() }
         if (data.isToday && !prefs.phoneOnly) item(key = "sync") { SyncRow(data, onSync, refreshing, progress, chrome.error) }
         if (data.isToday && prefs.morningAlert) morningAlert(data.vitals, data.heart, data.series, data.date).forEach { r ->
             revealItem("alert-${r.label}", 0) {

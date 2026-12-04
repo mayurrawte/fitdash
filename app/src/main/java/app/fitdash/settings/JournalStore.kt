@@ -1,6 +1,7 @@
 package app.fitdash.settings
 
 import android.content.Context
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,6 +30,8 @@ data class DayJournal(
     val tags: Set<Tag> = emptySet(),
     val protein: List<Entry> = emptyList(),
     val caffeine: List<Entry> = emptyList(),
+    // Routine slot id to the option picked, or "" for a slot without options.
+    val routine: Map<String, String> = emptyMap(),
 ) {
     fun entries(kind: NutrientKind) = if (kind == NutrientKind.PROTEIN) protein else caffeine
 
@@ -44,6 +47,13 @@ class JournalStore(
     private val lock = Any()
     private var loaded = false
     private val pending = mutableListOf<(Map<LocalDate, DayJournal>) -> Map<LocalDate, DayJournal>>()
+    private val ready = CompletableDeferred<Unit>()
+
+    // For the reminder worker, which may ask before the file has been read.
+    suspend fun loaded(): Map<LocalDate, DayJournal> {
+        ready.await()
+        return flow.value
+    }
 
     init {
         scope.launch {
@@ -63,6 +73,8 @@ class JournalStore(
                         val tags = day.optJSONArray("tags") ?: JSONArray()
                         var j = DayJournal(tags = (0 until tags.length()).mapNotNull { i -> runCatching { Tag.valueOf(tags.getString(i)) }.getOrNull() }.toSet())
                         for (kind in NutrientKind.entries) j = j.withEntries(kind, entries(day.optJSONArray(kind.name.lowercase()) ?: JSONArray()))
+                        val routine = day.optJSONObject("routine") ?: JSONObject()
+                        j = j.copy(routine = routine.keys().asSequence().associateWith { routine.getString(it) })
                         days[LocalDate.parse(key)] = j
                     }
                 } catch (e: Exception) {
@@ -76,11 +88,16 @@ class JournalStore(
                 pending.clear()
                 loaded = true
             }
+            ready.complete(Unit)
         }
     }
 
     fun toggle(date: LocalDate, tag: Tag) = update(date) { d ->
         d.copy(tags = if (tag in d.tags) d.tags - tag else d.tags + tag)
+    }
+
+    fun setRoutine(date: LocalDate, id: String, pick: String?) = update(date) { d ->
+        d.copy(routine = if (pick == null) d.routine - id else d.routine + (id to pick))
     }
 
     fun add(date: LocalDate, kind: NutrientKind, entry: Entry) = update(date) { d -> d.withEntries(kind, d.entries(kind) + entry) }
@@ -95,7 +112,7 @@ class JournalStore(
         val apply = { days: Map<LocalDate, DayJournal> ->
             val day = change(days[date] ?: DayJournal())
             val next = days.toMutableMap()
-            if (day.tags.isEmpty() && day.protein.isEmpty() && day.caffeine.isEmpty()) next.remove(date) else next[date] = day
+            if (day == DayJournal()) next.remove(date) else next[date] = day
             next
         }
         synchronized(lock) {
@@ -111,6 +128,7 @@ class JournalStore(
                 }
                 val json = JSONObject().put("tags", JSONArray(j.tags.map { it.name }))
                 for (kind in NutrientKind.entries) json.put(kind.name.lowercase(), entries(j.entries(kind)))
+                json.put("routine", JSONObject(j.routine))
                 root.put(d.toString(), json)
             }
             val tmp = File.createTempFile("journal", ".tmp", file.parentFile)

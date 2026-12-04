@@ -27,6 +27,12 @@ import app.fitdash.metrics.moveDue
 import app.fitdash.metrics.waterDue
 import app.fitdash.metrics.wakingWindow
 import app.fitdash.settings.SettingsStore
+import app.fitdash.settings.JournalStore
+import app.fitdash.settings.RoutineStore
+import app.fitdash.settings.parseRoutine
+import app.fitdash.metrics.routineDue
+import app.fitdash.metrics.routineFor
+import app.fitdash.metrics.suggestedOption
 import app.fitdash.ui.formatNumber
 import app.fitdash.ui.formatTempDelta
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +49,7 @@ private const val CHANNEL = "reminders"
 private const val WATER_ID = 1
 private const val MOVE_ID = 2
 private const val MORNING_ID = 3
+private const val ROUTINE_ID = 4
 private const val ACTION_ADD_WATER = "app.fitdash.ADD_WATER"
 
 // Every hour in the waking day: a water reminder when behind pace, and a move nudge after a still hour.
@@ -97,6 +104,17 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             if (settings.moveNudge && live != null && moveDue(live.stepsLastHour, live.latestSteps, now, window, lastMove)) {
                 Reminders.notify(applicationContext, MOVE_ID, "Time to stretch your legs", "Under 250 steps in the last hour. A few minutes of walking helps.")
                 sent.edit().putLong("move", now.toInstant().toEpochMilli()).apply()
+            }
+            val routine = RoutineStore.file(applicationContext)
+            if (settings.routineReminders && routine.exists()) {
+                val today = now.toLocalDate()
+                val due = routineDue(routineFor(parseRoutine(routine.readText()), today), JournalStore.get(applicationContext).loaded()[today], now.toLocalTime())
+                // Once per item, so an unanswered one does not nag every hour.
+                val key = "$today ${due?.id}"
+                if (due != null && sent.getString("routine", null) != key) {
+                    Reminders.notify(applicationContext, ROUTINE_ID, due.prompt ?: due.title, suggestedOption(due, today)?.name ?: due.note ?: "Open fitdash to answer")
+                    sent.edit().putString("routine", key).apply()
+                }
             }
         } catch (e: CancellationException) {
             throw e

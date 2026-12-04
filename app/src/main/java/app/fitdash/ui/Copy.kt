@@ -533,3 +533,24 @@ private fun hrvLine(status: RangeStatus) = when (status) {
 fun insightsEmpty(taggedDays: Int): String =
     if (taggedDays < MIN_TAGGED_DAYS) "Tag $MIN_TAGGED_DAYS days to see patterns · $taggedDays so far"
     else "Keep tagging: a tag needs $MIN_TAG_DAYS days with it and $MIN_TAG_DAYS without"
+
+// Shared with an AI app from Settings; the reply is pasted back as the routine.
+const val ROUTINE_PROMPT = """I use the fitdash app. It shows a daily routine and asks me about each item when its time comes. Help me build mine.
+
+First ask me about my goals, my usual day (wake-up, meals, work, bedtime), my exercise, and any supplements or medicines I already take. Only include what I tell you; do not suggest medicines or give medical advice.
+
+Then reply with one JSON code block and nothing else, in this format:
+
+{"slots":[
+ {"id":"steps","title":"Steps","auto":"steps","target":8000},
+ {"id":"breakfast","title":"Breakfast","time":"09:00","prompt":"Have you had breakfast?","note":"About 25 g protein","options":[{"name":"Oats with nuts","days":["MON","THU"]},{"name":"Eggs and toast","note":"2 eggs"}]},
+ {"id":"gym","title":"Gym","time":"18:00","days":["MON","WED","FRI"],"prompt":"Did you go to the gym?"}
+]}
+
+Rules:
+- id: unique, lowercase, no spaces.
+- time: 24-hour HH:mm. days: MON TUE WED THU FRI SAT SUN; leave out for every day.
+- auto slots tick themselves from my tracker and need a target and no time or prompt. auto is one of: steps, active (minutes), sleep (hours), water (ml), protein (g), workout.
+- prompt: a short yes-or-no question for a slot I tick by hand.
+- options: choices for a slot. An option with days is suggested on those days; the others take turns.
+- Keep it to 10 to 25 slots."""

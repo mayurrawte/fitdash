@@ -1,0 +1,110 @@
+package app.fitdash.ui.pages
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import app.fitdash.settings.RoutineOption
+import app.fitdash.settings.RoutineSlot
+import app.fitdash.settings.RoutineStore
+import app.fitdash.ui.components.tappable
+import app.fitdash.ui.theme.LocalTheme
+import app.fitdash.ui.theme.Palette
+import app.fitdash.ui.theme.Space
+import app.fitdash.ui.theme.Type
+
+private val TIME = Regex("([01]\\d|2[0-3]):[0-5]\\d")
+
+@Composable
+fun RoutineEditor(store: RoutineStore, onDismiss: () -> Unit) {
+    val slots by store.flow.collectAsState()
+    var editing by remember { mutableStateOf<RoutineSlot?>(null) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = LocalTheme.current.bgMid,
+        title = { Text("EDIT ROUTINE", style = Type.label, color = Palette.Muted) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                slots.sortedBy { it.time ?: "" }.forEach { slot ->
+                    Text(
+                        listOfNotNull(slot.time, slot.title).joinToString(" · "),
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).tappable({ editing = slot }, "Edit ${slot.title}").padding(Space.s),
+                        style = Type.body, color = Palette.Text,
+                    )
+                }
+                Text(
+                    "Add an item",
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).tappable({ editing = RoutineSlot("item${System.currentTimeMillis()}", "") }, "Add an item").padding(Space.s),
+                    style = Type.body, color = Palette.Accent,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("CLOSE", style = Type.label, color = Palette.Muted) } },
+    )
+    editing?.let { slot ->
+        val existing = slots.any { it.id == slot.id }
+        var title by remember(slot.id) { mutableStateOf(slot.title) }
+        var time by remember(slot.id) { mutableStateOf(slot.time ?: "") }
+        var prompt by remember(slot.id) { mutableStateOf(slot.prompt ?: "") }
+        var target by remember(slot.id) { mutableStateOf(slot.target?.toInt()?.toString() ?: "") }
+        var options by remember(slot.id) { mutableStateOf(slot.options.joinToString("\n") { it.name }) }
+        val valid = title.isNotBlank() && (time.isEmpty() || TIME.matches(time))
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            containerColor = LocalTheme.current.bgMid,
+            title = { Text(if (existing) "EDIT ITEM" else "NEW ITEM", style = Type.label, color = Palette.Muted) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    val field = @Composable { value: String, label: String, lines: Int, onChange: (String) -> Unit ->
+                        OutlinedTextField(
+                            value, onChange, Modifier.fillMaxWidth(), label = { Text(label, style = Type.tiny, color = Palette.Muted) },
+                            textStyle = Type.body, singleLine = lines == 1, minLines = lines, colors = fieldColours(),
+                        )
+                    }
+                    field(title, "Name", 1) { title = it }
+                    if (slot.auto != null) NumberField(target, "target", Modifier.fillMaxWidth(), digits = 5) { target = it }
+                    else {
+                        field(time, "Time, 24-hour HH:mm", 1) { time = it }
+                        field(prompt, "Question to ask", 1) { prompt = it }
+                        field(options, "Choices, one per line (optional)", 3) { options = it }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        // A choice keeps its days and note when its name is unchanged.
+                        val saved = slot.copy(
+                            title = title.trim(), time = time.takeIf { it.isNotEmpty() }, prompt = prompt.trim().takeIf { it.isNotEmpty() },
+                            target = target.toDoubleOrNull() ?: slot.target,
+                            options = options.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { name -> slot.options.firstOrNull { it.name == name } ?: RoutineOption(name) },
+                        )
+                        store.save(if (existing) slots.map { if (it.id == slot.id) saved else it } else slots + saved)
+                        editing = null
+                    },
+                    enabled = valid,
+                ) { Text("SAVE", style = Type.label, color = if (valid) Palette.Accent else Palette.Faint) }
+            },
+            dismissButton = {
+                if (existing) TextButton(onClick = { store.save(slots.filter { it.id != slot.id }); editing = null }) { Text("REMOVE", style = Type.label, color = Palette.Bad) }
+                else TextButton(onClick = { editing = null }) { Text("CANCEL", style = Type.label, color = Palette.Muted) }
+            },
+        )
+    }
+}

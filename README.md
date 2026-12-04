@@ -15,6 +15,7 @@ fitdash is built so that data only leaves your phone when you choose to share it
 
 - **No server, no API, no account.** There is no backend. Nothing to sign up for.
 - **No internet permission.** The release APK requests no `INTERNET` permission, so fitdash itself cannot connect to the internet. It can open links (the GitHub page, Buy Me a Coffee and the Play Store page for Health Connect) in your browser or the Play Store; these carry none of your data.
+- **Your routine stays on the phone.** A routine you paste, import or type is kept in private app storage with your answers. "Create with AI" shares only a fixed prompt, none of your data, through the share sheet.
 - **Writes only what you enter.** fitdash writes only the water, height, protein and caffeine you enter yourself (protein and caffeine on the GitHub build only). It never changes or deletes any other data. Undo deletes only the water entry you just added.
 - **No analytics, crash reporting, ads or trackers.** The only third-party libraries are AndroidX/Compose and the Health Connect client.
 - **Nothing leaves unless you share it.** "Ask AI" and "Share day" open the Android share sheet. You pick the app; fitdash makes no network connections and hands the text or image to it. Both contain health metrics, so the app or AI service you pick handles them under its own privacy policy.

@@ -64,9 +64,13 @@ import app.fitdash.metrics.TodayData
 import app.fitdash.metrics.genderLabel
 import app.fitdash.metrics.maxHrForAge
 import app.fitdash.settings.JournalStore
+import app.fitdash.settings.RoutineStore
 import app.fitdash.settings.SettingsStore
 import app.fitdash.settings.ThemeChoice
 import app.fitdash.ui.GITHUB_REPO_URL
+import app.fitdash.ui.ROUTINE_PROMPT
+import app.fitdash.ui.components.SectionLabel
+import android.content.ClipboardManager
 import app.fitdash.ui.components.ListRow
 import app.fitdash.ui.components.NavIcons
 import app.fitdash.ui.components.RowGroup
@@ -87,7 +91,9 @@ import app.fitdash.ui.theme.Space
 import app.fitdash.ui.theme.Type
 import app.fitdash.ui.today.BackgroundAccess
 import app.fitdash.widget.FitdashWidget
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -125,6 +131,16 @@ fun SettingsSheet(
     var showHeight by remember { mutableStateOf(false) }
     var showName by remember { mutableStateOf(false) }
     var showBedtime by remember { mutableStateOf(false) }
+    val routineStore = remember { RoutineStore.get(context) }
+    val routine by routineStore.flow.collectAsState()
+    var routineBad by remember { mutableStateOf(false) }
+    var showRoutineEditor by remember { mutableStateOf(false) }
+    val pickRoutine = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
+        if (picked != null) scope.launch {
+            val text = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(picked)?.use { it.readBytes().decodeToString() } }
+            routineBad = text == null || !routineStore.import(text)
+        }
+    }
     val heightCm = heightMeters?.let { (it * 100).roundToInt() } ?: settings.heightCm
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -164,6 +180,29 @@ fun SettingsSheet(
                 }
             }
             item {
+                SectionLabel("Routine")
+                RowGroup {
+                    ListRow(
+                        NavIcons.sparkle, "Create with AI", "Share a prompt with any AI app; it asks about your day and writes your routine",
+                        onClick = { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, ROUTINE_PROMPT), "Create my routine")) },
+                    )
+                    ListRow(
+                        NavIcons.check, "Paste routine", "Copy the AI's reply, then tap here",
+                        onClick = {
+                            val text = context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+                            routineBad = text == null || !routineStore.import(text)
+                        },
+                        divider = true,
+                    )
+                    ListRow(
+                        NavIcons.calendar, "Import file",
+                        if (routineBad) "That wasn't a routine. Ask the AI for the JSON again." else if (routine.isEmpty()) "No routine yet" else "${routine.size} items in your routine",
+                        onClick = { pickRoutine.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, divider = true,
+                    )
+                    ListRow(NavIcons.menu, "Edit items", "Add, change or remove one item", onClick = { showRoutineEditor = true }, divider = true)
+                }
+            }
+            item {
                 // Age sets maximum heart rate for workout zones; unset, the zones card asks for it.
                 val year = java.time.Year.now().value
                 val age = settings.birthYear?.let { year - it }
@@ -194,6 +233,12 @@ fun SettingsSheet(
                     store.update { it.copy(waterReminders = v) }
                     if (v && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }, "When you fall behind your goal, with a +250 ml button")
+            }
+            if (routine.isNotEmpty()) item {
+                ToggleRow("Routine", settings.routineReminders, { v ->
+                    store.update { it.copy(routineReminders = v) }
+                    if (v && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }, "When an item's time has come, checked about once an hour")
             }
             if (background != BackgroundAccess.UNSUPPORTED) {
                 item {
@@ -308,6 +353,7 @@ fun SettingsSheet(
         }
     }
     if (showInfo) InfoSheet(sources, onDismiss = { showInfo = false })
+    if (showRoutineEditor) RoutineEditor(routineStore) { showRoutineEditor = false }
     if (showName) {
         NameDialog(settings.name, onDismiss = { showName = false }) { name ->
             store.update { it.copy(name = name) }
