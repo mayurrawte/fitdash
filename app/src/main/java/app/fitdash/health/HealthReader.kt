@@ -42,6 +42,7 @@ import app.fitdash.metrics.Tuning
 import app.fitdash.settings.NutrientKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -69,6 +70,7 @@ data class NudgeInputs(val waterLiters: Double, val stepsLastHour: Long, val lat
 
 class HealthReader(private val context: Context) : HealthSource {
     private val client by lazy { HealthConnectClient.getOrCreate(context) }
+    private val lostForeground = AtomicBoolean()
 
     private val declared: Set<String> = run {
         val pm = context.packageManager
@@ -111,6 +113,7 @@ class HealthReader(private val context: Context) : HealthSource {
     override suspend fun grantedPermissions(): Set<String> = client.permissionController.getGrantedPermissions()
 
     override suspend fun read(now: ZonedDateTime, since: Instant?, days: Long?, onProgress: (ReadProgress) -> Unit): HealthSnapshot = withContext(Dispatchers.Default) {
+        lostForeground.set(false)
         val granted = grantedPermissions()
         fun can(type: KClass<out Record>) = HealthPermission.getReadPermission(type) in granted
 
@@ -139,26 +142,58 @@ class HealthReader(private val context: Context) : HealthSource {
         onProgress(ReadProgress(types.size, types.size, "Working out your numbers"))
         val records: Map<KClass<out Record>, List<Record>> = lists
 
-        val hourly = if (can(StepsRecord::class)) orEmptyList("hourly steps") {
-            client.aggregateGroupByDuration(
-                AggregateGroupByDurationRequest(
-                    metrics = setOf(StepsRecord.COUNT_TOTAL),
-                    timeRangeFilter = shortLocal,
-                    timeRangeSlicer = Duration.ofHours(1),
-                ),
-            ).map { HourBucket(it.startTime, it.result[StepsRecord.COUNT_TOTAL] ?: 0L) }
-        } else emptyList()
+        // The sums are independent and each takes Health Connect seconds over months of minute records, so ask for them together.
+        val hourlyAsync = async {
+            if (can(StepsRecord::class)) orEmptyList("hourly steps") {
+                client.aggregateGroupByDuration(
+                    AggregateGroupByDurationRequest(
+                        metrics = setOf(StepsRecord.COUNT_TOTAL),
+                        timeRangeFilter = shortLocal,
+                        timeRangeSlicer = Duration.ofHours(1),
+                    ),
+                ).map { HourBucket(it.startTime, it.result[StepsRecord.COUNT_TOTAL] ?: 0L) }
+            } else emptyList()
+        }
 
         val metrics = buildSet<AggregateMetric<*>> {
             if (can(StepsRecord::class)) add(StepsRecord.COUNT_TOTAL)
             if (can(DistanceRecord::class)) add(DistanceRecord.DISTANCE_TOTAL)
             if (can(TotalCaloriesBurnedRecord::class)) add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
         }
-        val dailyGroups = if (metrics.isEmpty()) emptyList() else orEmptyList("daily activity") {
-            client.aggregateGroupByPeriod(
-                AggregateGroupByPeriodRequest(metrics = metrics, timeRangeFilter = longLocal, timeRangeSlicer = Period.ofDays(1)),
-            )
+        val dailyGroupsAsync = async {
+            if (metrics.isEmpty()) emptyList() else orEmptyList("daily activity") {
+                client.aggregateGroupByPeriod(
+                    AggregateGroupByPeriodRequest(metrics = metrics, timeRangeFilter = longLocal, timeRangeSlicer = Period.ofDays(1)),
+                )
+            }
         }
+        val totals = GENERIC_TYPES.filter { it.dailyTotal != null && can(it.type) }
+        val dailyTotalsAsync = async {
+            if (totals.isEmpty()) emptyList() else orEmptyList("daily totals") {
+                client.aggregateGroupByPeriod(
+                    AggregateGroupByPeriodRequest(
+                        metrics = totals.map { it.dailyTotal!!.metric }.toSet(),
+                        timeRangeFilter = longLocal,
+                        timeRangeSlicer = Period.ofDays(1),
+                    ),
+                )
+            }
+        }
+        val waterAsync = async {
+            if (can(HydrationRecord::class)) orEmptyMap("water") {
+                client.aggregateGroupByPeriod(
+                    AggregateGroupByPeriodRequest(
+                        metrics = setOf(HydrationRecord.VOLUME_TOTAL),
+                        timeRangeFilter = TimeRangeFilter.between(longStart.toLocalDateTime(), now.toLocalDate().plusDays(1).atStartOfDay()),
+                        timeRangeSlicer = Period.ofDays(1),
+                    ),
+                ).mapNotNull { day -> day.result[HydrationRecord.VOLUME_TOTAL]?.let { day.startTime.toLocalDate() to it.inLiters } }.toMap()
+            } else emptyMap()
+        }
+        val hourly = hourlyAsync.await()
+        val dailyGroups = dailyGroupsAsync.await()
+        val dailyTotals = dailyTotalsAsync.await()
+        val waterDaily = waterAsync.await()
         val daily = dailyGroups.map {
                 DayActivity(
                     date = it.startTime.toLocalDate(),
@@ -167,17 +202,6 @@ class HealthReader(private val context: Context) : HealthSource {
                     kcal = it.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0,
                 )
             }.filter { it.steps > 0 || it.distanceMeters > 0 || it.kcal > 0 }
-
-        val totals = GENERIC_TYPES.filter { it.dailyTotal != null && can(it.type) }
-        val dailyTotals = if (totals.isEmpty()) emptyList() else orEmptyList("daily totals") {
-            client.aggregateGroupByPeriod(
-                AggregateGroupByPeriodRequest(
-                    metrics = totals.map { it.dailyTotal!!.metric }.toSet(),
-                    timeRangeFilter = longLocal,
-                    timeRangeSlicer = Period.ofDays(1),
-                ),
-            )
-        }
 
         val volumeMetrics: Map<KClass<out Record>, AggregateMetric<*>> = mapOf(
             StepsRecord::class to StepsRecord.COUNT_TOTAL,
@@ -191,17 +215,6 @@ class HealthReader(private val context: Context) : HealthSource {
             } else lists.getValue(info.type).map { it.metadata.dataOrigin.packageName }.toSet()
             SourceStatus(info.label, can(info.type), apps.isNotEmpty(), apps)
         }
-
-        val waterDaily = if (can(HydrationRecord::class)) orEmptyMap("water") {
-            client.aggregateGroupByPeriod(
-                AggregateGroupByPeriodRequest(
-                    metrics = setOf(HydrationRecord.VOLUME_TOTAL),
-                    timeRangeFilter = TimeRangeFilter.between(longStart.toLocalDateTime(), now.toLocalDate().plusDays(1).atStartOfDay()),
-                    timeRangeSlicer = Period.ofDays(1),
-                ),
-            ).mapNotNull { day -> day.result[HydrationRecord.VOLUME_TOTAL]?.let { day.startTime.toLocalDate() to it.inLiters } }.toMap()
-        } else emptyMap()
-
         val generic = GENERIC_TYPES.mapNotNull { g ->
             val total = g.dailyTotal
             val shown = if (total != null) {
@@ -219,7 +232,7 @@ class HealthReader(private val context: Context) : HealthSource {
             .map { (minute, s) -> Sample(Instant.ofEpochSecond(minute * 60), s.sumOf { it.value } / s.size) }
             .sortedBy { it.time }
 
-        HealthSnapshot(
+        val snapshot = HealthSnapshot(
             sleep = records.of<SleepSessionRecord>().map { s ->
                 SleepSession(s.startTime, s.endTime, s.stages.mapNotNull { st ->
                     stageType(st.stage)?.let { SleepStage(st.startTime, st.endTime, it) }
@@ -241,6 +254,9 @@ class HealthReader(private val context: Context) : HealthSource {
             weightKg = if (can(WeightRecord::class)) orNull("weight") { latest<WeightRecord>(now)?.weight?.inKilograms } else null,
             windowDays = windowDays,
         )
+        // Saving this would replace the cache with a mostly empty snapshot.
+        if (lostForeground.get()) error("Health Connect stopped the read when fitdash left the screen")
+        snapshot
     }
 
     // Distance, calories and steps come from one Health Connect sum per session, about a quarter second each,
@@ -407,6 +423,7 @@ class HealthReader(private val context: Context) : HealthSource {
         throw e
     } catch (e: Exception) {
         Log.w("fitdash", "Could not read $what", e)
+        if (e.isBackgroundRefusal()) lostForeground.set(true)
         null
     }
 
@@ -431,6 +448,7 @@ class HealthReader(private val context: Context) : HealthSource {
         throw e
     } catch (e: Exception) {
         Log.w("fitdash", "Could not read ${type.simpleName}", e)
+        if (e.isBackgroundRefusal()) lostForeground.set(true)
         emptyList()
     }
 }
@@ -448,3 +466,6 @@ private fun stageType(stage: Int): StageType? = when (stage) {
     SleepSessionRecord.STAGE_TYPE_SLEEPING -> StageType.SLEEPING
     else -> null
 }
+
+// Without the background permission, Health Connect refuses every call once the app is off screen or the phone locks.
+private fun Exception.isBackgroundRefusal() = message.orEmpty().let { "foreground" in it || "from other applications" in it }

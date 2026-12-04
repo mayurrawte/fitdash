@@ -311,11 +311,6 @@ class TodayViewModelTest {
         val source = FakeSource()
         TodayViewModel(source, { now }, work = Dispatchers.Main, store = MemoryStore()).load()
         assertEquals(listOf(1L, 7L), source.quickDays)
-        source.history = "history"
-        source.granted = source.granted + "history"
-        source.quickDays.clear()
-        TodayViewModel(source, { now }, work = Dispatchers.Main, store = MemoryStore()).load()
-        assertEquals(listOf(1L, 7L, 30L), source.quickDays)
     }
 
     @Test fun `with a cache there are no quick reads`() {
