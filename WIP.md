@@ -1,5 +1,11 @@
 # WIP — handoff
 
+## 4 Dec 2026: v0.11.2 (code 14) submitted to Play production review
+
+`speed` is pushed and `main` is fast-forwarded to it; tags v0.11.0, v0.11.1, v0.11.2. Production review submitted 4 Dec with full rollout and managed publishing off, so it goes live on approval. The listing was submitted with it: Breath icon and feature graphic (both labelled AI-made), new description, and 8 screenshots of the three looks from demo data (`adb shell am start -n app.fitdash/.MainActivity --ez demo true`, cropped to 1080x2160). Play required Billing Library 8.0.0 (code 12 was rejected). Premium shows as "Coming soon" in Settings until the `premium` product exists in Play; create it only after the brief server is deployed. Code 14 also fixes white status bar icons on the light looks when the phone is in dark mode (the splash reset them).
+
+Still not confirmed on the Pixel: the full 180-day read finishing and saving after the rate-limit and background fixes (ecb88d0). Check Data safety now that the Play build has internet and billing.
+
 ## 3–4 Dec 2026: Pixel 9a testing on `speed` (still not pushed)
 
 Commits since 9978edc (local only):
