@@ -18,8 +18,8 @@ android {
         applicationId = "app.fitdash"
         minSdk = 26
         targetSdk = 36
-        versionCode = 12
-        versionName = "0.11.0"
+        versionCode = 13
+        versionName = "0.11.1"
     }
 
     flavorDimensions += "store"
@@ -84,7 +84,7 @@ dependencies {
     implementation(libs.work.runtime)
     debugImplementation("com.anthropic:anthropic-java:3.3.0")
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
-    "playImplementation"("com.android.billingclient:billing:7.1.1")
+    "playImplementation"("com.android.billingclient:billing:8.0.0")
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

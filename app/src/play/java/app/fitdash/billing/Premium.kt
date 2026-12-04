@@ -62,7 +62,8 @@ object Premium {
             if (result.responseCode == BillingClient.BillingResponseCode.OK) apply(prefs, purchases)
         }
         val product = QueryProductDetailsParams.Product.newBuilder().setProductId(PRODUCT).setProductType(BillingClient.ProductType.SUBS).build()
-        c.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build()) { result, details ->
+        c.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder().setProductList(listOf(product)).build()) { result, found ->
+            val details = found.productDetailsList
             _product.value = details.firstOrNull()
             _unavailable.value = result.responseCode != BillingClient.BillingResponseCode.OK || details.isEmpty()
         }
