@@ -248,6 +248,17 @@ class TodayViewModelTest {
         assertEquals(1, source.reads)
     }
 
+    @Test fun `a resume during a read lets it finish instead of starting again`() {
+        val source = FakeSource(gate = CompletableDeferred())
+        val gate = source.gate!!
+        val vm = TodayViewModel(source, { now }, work = Dispatchers.Main)
+        vm.load(force = false)
+        vm.load(force = false)
+        assertEquals(1, source.reads)
+        gate.complete(Unit)
+        assertTrue(vm.state.value is TodayUiState.Ready)
+    }
+
     @Test fun `selecting today after midnight still means today`() {
         var current = now
         val vm = TodayViewModel(FakeSource(), { current }, work = Dispatchers.Main).also { it.load() }

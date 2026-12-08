@@ -288,6 +288,8 @@ class TodayViewModel(
 
     // Resuming within RELOAD_SECONDS of a successful read keeps the snapshot; `force` (pull to refresh, writes) always reads.
     fun load(force: Boolean = true) {
+        // Health Connect finishes a cancelled read anyway, so restarting on resume queues the whole read again behind it.
+        if (!force && job?.isActive == true) return
         if (!force && !syncPending) {
             val last = lastRead
             val ready = _state.value as? TodayUiState.Ready
