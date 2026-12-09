@@ -36,6 +36,18 @@ class JournalStoreTest {
         assertEquals(a.flow.value, b.flow.value)
     }
 
+    @Test fun `food and measurements round trip and clear away`() = runTest {
+        val f = tmp.newFile(); val a = JournalStore(f, CoroutineScope(StandardTestDispatcher(testScheduler)))
+        a.addFood(TODAY, FoodEntry(at(TODAY, 13), "Dal rice", 520, Meal.LUNCH)); a.setBody(TODAY, 88, 101)
+        advanceUntilIdle()
+        val b = JournalStore(f, CoroutineScope(StandardTestDispatcher(testScheduler)))
+        advanceUntilIdle()
+        assertEquals(a.flow.value, b.flow.value)
+        b.removeFood(TODAY, at(TODAY, 13)); b.setBody(TODAY, null, null)
+        advanceUntilIdle()
+        assertNull(b.flow.value[TODAY])
+    }
+
     @Test fun `remove drops the entry and empty days vanish`() = runTest {
         val s = JournalStore(tmp.newFile(), CoroutineScope(StandardTestDispatcher(testScheduler))); val t = at(TODAY, 9)
         s.add(TODAY, NutrientKind.CAFFEINE, Entry(t, 95.0, null)); s.remove(TODAY, NutrientKind.CAFFEINE, t)

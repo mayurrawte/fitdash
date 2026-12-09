@@ -40,6 +40,7 @@ data class Settings(
     val nameAsked: Boolean = false,
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     val proteinGoalG: Int = 100,
+    val kcalGoal: Int = 2000,
     val bedtimeTarget: LocalTime? = null,
     val morningAlert: Boolean = false,
     val weekReviewSeen: LocalDate? = null,
@@ -83,6 +84,7 @@ class SettingsStore(context: Context) {
         nameAsked = prefs.getBoolean("nameAsked", false),
         theme = prefs.getString("theme", null)?.let { runCatching { ThemeChoice.valueOf(it) }.getOrNull() } ?: ThemeChoice.SYSTEM,
         proteinGoalG = prefs.getInt("proteinGoalG", 100),
+        kcalGoal = prefs.getInt("kcalGoal", 2000),
         bedtimeTarget = prefs.getInt("bedtimeMinutes", -1).takeIf { it >= 0 }?.let { LocalTime.of(it / 60, it % 60) },
         morningAlert = prefs.getBoolean("morningAlert", false),
         weekReviewSeen = prefs.getLong("weekReviewSeen", 0L).takeIf { it > 0 }?.let { LocalDate.ofEpochDay(it) },
@@ -105,7 +107,7 @@ class SettingsStore(context: Context) {
             .putBoolean("waterReminders", s.waterReminders).putBoolean("moveNudge", s.moveNudge)
             .putString("name", s.name).putBoolean("nameAsked", s.nameAsked)
             .putString("theme", s.theme.name)
-            .putInt("proteinGoalG", s.proteinGoalG).putInt("bedtimeMinutes", s.bedtimeTarget?.let { it.hour * 60 + it.minute } ?: -1)
+            .putInt("proteinGoalG", s.proteinGoalG).putInt("kcalGoal", s.kcalGoal).putInt("bedtimeMinutes", s.bedtimeTarget?.let { it.hour * 60 + it.minute } ?: -1)
             .putBoolean("morningAlert", s.morningAlert).putLong("weekReviewSeen", s.weekReviewSeen?.toEpochDay() ?: 0L)
             .putBoolean("phoneOnly", s.phoneOnly).putBoolean("focus", s.focus).putBoolean("introSeen", s.introSeen)
             .putBoolean("looksSeen", s.looksSeen).apply()

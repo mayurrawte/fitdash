@@ -166,6 +166,10 @@ fun SettingsSheet(
                         "Active minutes", "${settings.activeGoal} min", settings.activeGoal > 10, settings.activeGoal < 120,
                         { store.update { it.copy(activeGoal = it.activeGoal - 5) } }, { store.update { it.copy(activeGoal = it.activeGoal + 5) } },
                     )
+                    Stepper(
+                        "Food", "${settings.kcalGoal} kcal", settings.kcalGoal > 1000, settings.kcalGoal < 4000,
+                        { store.update { it.copy(kcalGoal = it.kcalGoal - 50) } }, { store.update { it.copy(kcalGoal = it.kcalGoal + 50) } },
+                    )
                     if (BuildConfig.FLAVOR != "play") Stepper(
                         "Protein", "${settings.proteinGoalG} g", settings.proteinGoalG > 50, settings.proteinGoalG < 250,
                         { store.update { it.copy(proteinGoalG = it.proteinGoalG - 10) } }, { store.update { it.copy(proteinGoalG = it.proteinGoalG + 10) } },

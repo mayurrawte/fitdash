@@ -25,11 +25,20 @@ enum class NutrientKind { PROTEIN, CAFFEINE }
 // Protein grams or caffeine mg.
 data class Entry(val at: Instant, val amount: Double, val recordId: String?)
 
+enum class Meal(val label: String) { BREAKFAST("Breakfast"), LUNCH("Lunch"), SNACK("Snack"), DINNER("Dinner") }
+
+data class FoodEntry(val at: Instant, val name: String, val kcal: Int, val meal: Meal)
+
 data class DayJournal(
     val tags: Set<Tag> = emptySet(),
     val protein: List<Entry> = emptyList(),
     val caffeine: List<Entry> = emptyList(),
+    val food: List<FoodEntry> = emptyList(),
+    val waistCm: Int? = null,
+    val chestCm: Int? = null,
 ) {
+    fun isEmpty() = tags.isEmpty() && protein.isEmpty() && caffeine.isEmpty() && food.isEmpty() && waistCm == null && chestCm == null
+
     fun entries(kind: NutrientKind) = if (kind == NutrientKind.PROTEIN) protein else caffeine
 
     fun withEntries(kind: NutrientKind, list: List<Entry>) = if (kind == NutrientKind.PROTEIN) copy(protein = list) else copy(caffeine = list)
@@ -63,6 +72,15 @@ class JournalStore(
                         val tags = day.optJSONArray("tags") ?: JSONArray()
                         var j = DayJournal(tags = (0 until tags.length()).mapNotNull { i -> runCatching { Tag.valueOf(tags.getString(i)) }.getOrNull() }.toSet())
                         for (kind in NutrientKind.entries) j = j.withEntries(kind, entries(day.optJSONArray(kind.name.lowercase()) ?: JSONArray()))
+                        val food = day.optJSONArray("food") ?: JSONArray()
+                        j = j.copy(
+                            food = (0 until food.length()).map { i ->
+                                val f = food.getJSONObject(i)
+                                FoodEntry(Instant.parse(f.getString("at")), f.getString("name"), f.getInt("kcal"), Meal.valueOf(f.getString("meal")))
+                            },
+                            waistCm = day.optInt("waist").takeIf { it > 0 },
+                            chestCm = day.optInt("chest").takeIf { it > 0 },
+                        )
                         days[LocalDate.parse(key)] = j
                     }
                 } catch (e: Exception) {
@@ -91,11 +109,17 @@ class JournalStore(
         d.withEntries(kind, d.entries(kind).map { if (it.at == at) it.copy(recordId = recordId) else it })
     }
 
+    fun addFood(date: LocalDate, entry: FoodEntry) = update(date) { d -> d.copy(food = d.food + entry) }
+
+    fun removeFood(date: LocalDate, at: Instant) = update(date) { d -> d.copy(food = d.food.filter { it.at != at }) }
+
+    fun setBody(date: LocalDate, waistCm: Int?, chestCm: Int?) = update(date) { d -> d.copy(waistCm = waistCm, chestCm = chestCm) }
+
     private fun update(date: LocalDate, change: (DayJournal) -> DayJournal) {
         val apply = { days: Map<LocalDate, DayJournal> ->
             val day = change(days[date] ?: DayJournal())
             val next = days.toMutableMap()
-            if (day.tags.isEmpty() && day.protein.isEmpty() && day.caffeine.isEmpty()) next.remove(date) else next[date] = day
+            if (day.isEmpty()) next.remove(date) else next[date] = day
             next
         }
         synchronized(lock) {
@@ -111,6 +135,9 @@ class JournalStore(
                 }
                 val json = JSONObject().put("tags", JSONArray(j.tags.map { it.name }))
                 for (kind in NutrientKind.entries) json.put(kind.name.lowercase(), entries(j.entries(kind)))
+                json.put("food", JSONArray(j.food.map { JSONObject().put("at", it.at.toString()).put("name", it.name).put("kcal", it.kcal).put("meal", it.meal.name) }))
+                j.waistCm?.let { json.put("waist", it) }
+                j.chestCm?.let { json.put("chest", it) }
                 root.put(d.toString(), json)
             }
             val tmp = File.createTempFile("journal", ".tmp", file.parentFile)

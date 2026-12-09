@@ -53,6 +53,13 @@ import app.fitdash.metrics.wakingWindow
 import app.fitdash.metrics.waterDue
 import app.fitdash.settings.JournalStore
 import app.fitdash.settings.NutrientKind
+import app.fitdash.settings.FoodEntry
+import app.fitdash.settings.Meal
+import app.fitdash.metrics.mealAt
+import app.fitdash.metrics.measurements
+import app.fitdash.metrics.recentFoods
+import app.fitdash.metrics.waistToHeight
+import androidx.compose.material3.OutlinedTextField
 import app.fitdash.settings.Tag
 import app.fitdash.ui.LocalPrefs
 import app.fitdash.ui.clock
@@ -106,21 +113,19 @@ fun LogPage(
 ) {
     val prefs = LocalPrefs.current
     val haptic = LocalHapticFeedback.current
-    val segments = if (BuildConfig.FLAVOR == "play") listOf("Water", "Sleep", "Tags") else listOf("Water", "Sleep", "Protein", "Caffeine", "Tags")
+    val segments = listOf("Water", "Sleep", "Food", "Body", "Tags")
     // Without a watch, typing in last night's sleep is the main thing to do here.
     var segment by rememberSaveable { mutableIntStateOf(if (prefs.phoneOnly && initialSegment == 0) 1 else initialSegment) }
-    val kind = when (segments[segment]) {
-        "Protein" -> NutrientKind.PROTEIN
-        "Caffeine" -> NutrientKind.CAFFEINE
-        else -> null
-    }
+    // Protein and caffeine are written to Health Connect, which the Play build does not ask to do.
+    val kinds = if (BuildConfig.FLAVOR == "play") emptyList() else NutrientKind.entries
     val pillBorder = Palette.Accent.copy(alpha = 0.45f)
     // This session's adds only: Health Connect does not hand back which water records are ours.
     var entries by rememberSaveable { mutableStateOf(listOf<String>()) }
     var lastMl by remember { mutableIntStateOf(0) }
     var adds by remember { mutableIntStateOf(0) }
     var canUndo by remember { mutableStateOf(false) }
-    var custom by remember { mutableStateOf(false) }
+    // "water", "protein", "food" or "body": which entry dialog is open.
+    var custom by remember { mutableStateOf<String?>(null) }
     var bed by rememberSaveable { mutableStateOf(data.bedtime ?: LocalTime.of(23, 0)) }
     var wake by rememberSaveable { mutableStateOf(LocalTime.of(7, 0)) }
     var picking by remember { mutableStateOf<Boolean?>(null) }
@@ -172,7 +177,7 @@ fun LogPage(
                         Row(Modifier.padding(horizontal = Space.l).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Pill("+250", Palette.Accent, pillBorder, { add(250) }, Modifier.weight(1f))
                             Pill("+500", Palette.Accent, pillBorder, { add(500) }, Modifier.weight(1f))
-                            Pill("Custom", Palette.Text, Palette.Divider, { custom = true }, Modifier.weight(1f))
+                            Pill("Custom", Palette.Text, Palette.Divider, { custom = "water" }, Modifier.weight(1f))
                         }
                     }
                     if (entries.isNotEmpty()) item(key = "water-entries") {
@@ -236,49 +241,50 @@ fun LogPage(
                         }
                     }
                 }
-            } else if (kind != null) {
-                val list = day?.entries(kind).orEmpty()
-                if (kind == NutrientKind.PROTEIN) revealItem("protein", 0) {
-                    val grams = list.sumOf { it.amount }
-                    HeroCard(null, "Protein", tint = Tint.PEACH) {
+            } else if (segments[segment] == "Food") {
+                val food = day?.food.orEmpty()
+                val eaten = food.sumOf { it.kcal }
+                val burned = data.activityWeek.firstOrNull { it.date == data.date }?.kcal?.roundToInt()
+                revealItem("food", 0) {
+                    HeroCard(null, "Food", tint = Tint.PEACH) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            MiniRing("protein", (grams / prefs.proteinGoalG).toFloat(), Palette.Text, diameter = 72.dp, stroke = 7.dp)
+                            MiniRing("food", (eaten.toFloat() / prefs.kcalGoal), Palette.Text, diameter = 72.dp, stroke = 7.dp)
                             Column(Modifier.padding(start = Space.l)) {
-                                NumberWithUnits(listOf(grams.roundToInt().toString() to "g"), style = Type.hero)
-                                Text("of ${prefs.proteinGoalG} g", style = Type.body, color = Palette.Muted)
+                                NumberWithUnits(listOf(eaten.toString() to "kcal"), style = Type.hero)
+                                val left = prefs.kcalGoal - eaten
+                                Text(if (left >= 0) "$left left of ${prefs.kcalGoal}" else "${-left} over ${prefs.kcalGoal}", style = Type.body, color = if (left >= 0) Palette.Muted else Palette.Warn)
+                                if (burned != null && burned > 0) Text("Burned $burned · ${if (burned >= eaten) "${burned - eaten} under" else "${eaten - burned} over"}", style = Type.small, color = Palette.Muted)
                             }
                         }
                     }
-                } else revealItem("caffeine", 0) {
-                    HeroCard(null, "Caffeine", tint = Tint.SAND) {
-                        Column {
-                            NumberWithUnits(listOf(list.size.toString() to if (list.size == 1) "cup" else "cups"), style = Type.hero)
-                            Text(list.maxOfOrNull { it.at }?.let { "Last at ${clock(it, zone)}" } ?: "None today", style = Type.body, color = Palette.Muted)
+                }
+                val recent = recentFoods(days)
+                item(key = "food-add") {
+                    Column(Modifier.padding(horizontal = Space.l), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (recent.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            recent.forEach { (name, kcal) ->
+                                Text(
+                                    "$name · $kcal",
+                                    Modifier.clip(RoundedCornerShape(14.dp)).background(Palette.Chip)
+                                        .tappable({ journal.addFood(data.date, foodEntry(data, name, kcal, null)) }, "Add $name, $kcal kcal")
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    style = Type.label,
+                                    color = Palette.Text,
+                                )
+                            }
                         }
+                        Pill("Add food", Palette.Accent, pillBorder, { custom = "food" }, Modifier.fillMaxWidth())
                     }
                 }
-                if (data.isToday) item(key = "${kind.name}-add") {
-                    Row(Modifier.padding(horizontal = Space.l).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (kind == NutrientKind.PROTEIN) {
-                            Pill("+10 g", Palette.Accent, pillBorder, { onAddNutrient(kind, 10.0) }, Modifier.weight(1f))
-                            Pill("+25 g", Palette.Accent, pillBorder, { onAddNutrient(kind, 25.0) }, Modifier.weight(1f))
-                            Pill("Custom", Palette.Text, Palette.Divider, { custom = true }, Modifier.weight(1f))
-                        } else {
-                            Pill("+1 coffee", Palette.Accent, pillBorder, { onAddNutrient(kind, 95.0) }, Modifier.weight(1f))
-                            Pill("+1 tea", Palette.Accent, pillBorder, { onAddNutrient(kind, 47.0) }, Modifier.weight(1f))
-                        }
-                    }
-                }
-                if (list.isNotEmpty()) item(key = "${kind.name}-entries") {
+                if (food.isNotEmpty()) item(key = "food-entries") {
                     RowGroup {
-                        list.sortedByDescending { it.at }.forEachIndexed { i, entry ->
-                            val amount = if (kind == NutrientKind.PROTEIN) "${entry.amount.roundToInt()} g" else "${entry.amount.roundToInt()} mg"
+                        food.sortedBy { it.at }.forEachIndexed { i, entry ->
                             ListRow(
-                                if (kind == NutrientKind.PROTEIN) NavIcons.bolt else NavIcons.cup, amount, clock(entry.at, zone),
+                                NavIcons.meal, entry.name, "${entry.kcal} kcal · ${entry.meal.label} · ${clock(entry.at, zone)}",
                                 trailing = {
                                     Text(
                                         "Remove",
-                                        Modifier.clip(RoundedCornerShape(8.dp)).tappable({ onRemoveNutrient(kind, entry.at) }, "Remove $amount").padding(Space.s),
+                                        Modifier.clip(RoundedCornerShape(8.dp)).tappable({ journal.removeFood(data.date, entry.at) }, "Remove ${entry.name}").padding(Space.s),
                                         style = Type.label,
                                         color = Palette.Accent,
                                     )
@@ -287,6 +293,100 @@ fun LogPage(
                             )
                         }
                     }
+                }
+                for (kind in kinds) {
+                    val list = day?.entries(kind).orEmpty()
+                    if (kind == NutrientKind.PROTEIN) revealItem("protein", 0) {
+                        val grams = list.sumOf { it.amount }
+                        HeroCard(null, "Protein", tint = Tint.PEACH) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                MiniRing("protein", (grams / prefs.proteinGoalG).toFloat(), Palette.Text, diameter = 72.dp, stroke = 7.dp)
+                                Column(Modifier.padding(start = Space.l)) {
+                                    NumberWithUnits(listOf(grams.roundToInt().toString() to "g"), style = Type.hero)
+                                    Text("of ${prefs.proteinGoalG} g", style = Type.body, color = Palette.Muted)
+                                }
+                            }
+                        }
+                    } else revealItem("caffeine", 0) {
+                        HeroCard(null, "Caffeine", tint = Tint.SAND) {
+                            Column {
+                                NumberWithUnits(listOf(list.size.toString() to if (list.size == 1) "cup" else "cups"), style = Type.hero)
+                                Text(list.maxOfOrNull { it.at }?.let { "Last at ${clock(it, zone)}" } ?: "None today", style = Type.body, color = Palette.Muted)
+                            }
+                        }
+                    }
+                    if (data.isToday) item(key = "${kind.name}-add") {
+                        Row(Modifier.padding(horizontal = Space.l).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            if (kind == NutrientKind.PROTEIN) {
+                                Pill("+10 g", Palette.Accent, pillBorder, { onAddNutrient(kind, 10.0) }, Modifier.weight(1f))
+                                Pill("+25 g", Palette.Accent, pillBorder, { onAddNutrient(kind, 25.0) }, Modifier.weight(1f))
+                                Pill("Custom", Palette.Text, Palette.Divider, { custom = "protein" }, Modifier.weight(1f))
+                            } else {
+                                Pill("+1 coffee", Palette.Accent, pillBorder, { onAddNutrient(kind, 95.0) }, Modifier.weight(1f))
+                                Pill("+1 tea", Palette.Accent, pillBorder, { onAddNutrient(kind, 47.0) }, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    if (list.isNotEmpty()) item(key = "${kind.name}-entries") {
+                        RowGroup {
+                            list.sortedByDescending { it.at }.forEachIndexed { i, entry ->
+                                val amount = if (kind == NutrientKind.PROTEIN) "${entry.amount.roundToInt()} g" else "${entry.amount.roundToInt()} mg"
+                                ListRow(
+                                    if (kind == NutrientKind.PROTEIN) NavIcons.bolt else NavIcons.cup, amount, clock(entry.at, zone),
+                                    trailing = {
+                                        Text(
+                                            "Remove",
+                                            Modifier.clip(RoundedCornerShape(8.dp)).tappable({ onRemoveNutrient(kind, entry.at) }, "Remove $amount").padding(Space.s),
+                                            style = Type.label,
+                                            color = Palette.Accent,
+                                        )
+                                    },
+                                    divider = i > 0,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (segments[segment] == "Body") {
+                val history = measurements(days)
+                val waists = history.filter { it.waistCm != null }
+                val height = data.heightMeters ?: prefs.heightCm?.div(100.0)
+                revealItem("body", 0) {
+                    HeroCard(null, "Waist", tint = Tint.SAND) {
+                        Column {
+                            NumberWithUnits(listOf((waists.lastOrNull()?.waistCm?.toString() ?: "Not logged") to if (waists.isEmpty()) "" else "cm"), style = Type.hero)
+                            val latest = waists.lastOrNull()?.waistCm
+                            if (latest != null && height != null) {
+                                val ratio = waistToHeight(latest, height)
+                                Text("Waist to height ${"%.2f".format(ratio)} · ${if (ratio < 0.5) "healthy" else "above 0.5"}", style = Type.body, color = if (ratio < 0.5) Palette.Muted else Palette.Warn)
+                            } else Text(if (latest == null) "Measure at the navel, before breakfast" else "Add your height in Settings for the ratio", style = Type.body, color = Palette.Muted)
+                            if (waists.size > 1) {
+                                val change = waists.last().waistCm!! - waists.first().waistCm!!
+                                Text("${if (change > 0) "+" else ""}$change cm since ${formatDate(waists.first().date)}", style = Type.small, color = Palette.Muted)
+                            }
+                        }
+                    }
+                }
+                item(key = "body-day") {
+                    RowGroup {
+                        ListRow(NavIcons.walk, "Waist", day?.waistCm?.let { "$it cm" } ?: "Add", onClick = { custom = "body" })
+                        ListRow(NavIcons.walk, "Chest", day?.chestCm?.let { "$it cm" } ?: "Add", onClick = { custom = "body" }, divider = true)
+                    }
+                }
+                if (history.isNotEmpty()) item(key = "body-history") {
+                    RowGroup {
+                        history.reversed().take(12).forEachIndexed { i, m ->
+                            ListRow(NavIcons.calendar, formatDate(m.date), listOfNotNull(m.waistCm?.let { "Waist $it" }, m.chestCm?.let { "Chest $it" }).joinToString(" · ") + " cm", divider = i > 0)
+                        }
+                    }
+                }
+                item(key = "body-note") {
+                    Text(
+                        if (data.isToday) "Once a week is enough; the trend matters more than any one day" else "For ${formatDate(data.date)}",
+                        Modifier.padding(horizontal = Space.xl),
+                        style = Type.small,
+                        color = Palette.Muted,
+                    )
                 }
             } else {
                 item(key = "tags") {
@@ -334,12 +434,14 @@ fun LogPage(
             picking = null
         }
     }
-    if (custom) {
-        val protein = kind == NutrientKind.PROTEIN
+    if (custom == "food") FoodDialog(data, onDismiss = { custom = null }) { journal.addFood(data.date, it); custom = null }
+    if (custom == "body") BodyDialog(day?.waistCm, day?.chestCm, onDismiss = { custom = null }) { w, c -> journal.setBody(data.date, w, c); custom = null }
+    if (custom == "water" || custom == "protein") {
+        val protein = custom == "protein"
         var ml by remember { mutableStateOf("") }
         val amount = ml.toIntOrNull()?.takeIf { it > 0 }
         AlertDialog(
-            onDismissRequest = { custom = false },
+            onDismissRequest = { custom = null },
             containerColor = LocalTheme.current.bgMid,
             title = { Text(if (protein) "PROTEIN" else "WATER", style = Type.label, color = Palette.Muted) },
             text = { NumberField(ml, if (protein) "g" else "ml", Modifier.fillMaxWidth(), digits = if (protein) 3 else 4) { ml = it } },
@@ -348,12 +450,12 @@ fun LogPage(
                     onClick = {
                         if (prefs.haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (protein) onAddNutrient(NutrientKind.PROTEIN, amount!!.toDouble()) else add(amount!!)
-                        custom = false
+                        custom = null
                     },
                     enabled = amount != null,
                 ) { Text("ADD", style = Type.label, color = if (amount != null) Palette.Accent else Palette.Faint) }
             },
-            dismissButton = { TextButton(onClick = { custom = false }) { Text("CANCEL", style = Type.label, color = Palette.Muted) } },
+            dismissButton = { TextButton(onClick = { custom = null }) { Text("CANCEL", style = Type.label, color = Palette.Muted) } },
         )
     }
 }
@@ -368,6 +470,68 @@ private fun TimeDialog(title: String, current: LocalTime, clock24: Boolean, onDi
         title = { Text(title, style = Type.label, color = Palette.Muted) },
         text = { TimePicker(state) },
         confirmButton = { TextButton(onClick = { onSave(LocalTime.of(state.hour, state.minute)) }) { Text("OK", style = Type.label, color = Palette.Accent) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL", style = Type.label, color = Palette.Muted) } },
+    )
+}
+
+// Today's entries are stamped now; on a past day they sit at the meal's usual hour.
+private fun foodEntry(data: TodayData, name: String, kcal: Int, meal: Meal?): FoodEntry {
+    val zone = ZoneId.systemDefault()
+    val now = ZonedDateTime.now(zone)
+    val m = meal ?: mealAt(if (data.isToday) now.toLocalTime() else LocalTime.NOON)
+    val at = if (data.isToday) now.toInstant() else data.date.atTime(when (m) { Meal.BREAKFAST -> 8; Meal.LUNCH -> 13; Meal.SNACK -> 17; Meal.DINNER -> 20 }, 0).atZone(zone).toInstant()
+    return FoodEntry(at, name.trim(), kcal, m)
+}
+
+@Composable
+private fun FoodDialog(data: TodayData, onDismiss: () -> Unit, onAdd: (FoodEntry) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var kcal by remember { mutableStateOf("") }
+    var meal by remember { mutableIntStateOf(mealAt(if (data.isToday) LocalTime.now() else LocalTime.NOON).ordinal) }
+    val amount = kcal.toIntOrNull()?.takeIf { it > 0 }
+    val ok = name.isNotBlank() && amount != null
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = LocalTheme.current.bgMid,
+        title = { Text("FOOD", style = Type.label, color = Palette.Muted) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), placeholder = { Text("Dal rice", style = Type.body, color = Palette.Faint) }, textStyle = Type.body, singleLine = true, colors = fieldColours())
+                NumberField(kcal, "kcal", Modifier.fillMaxWidth(), digits = 4) { kcal = it }
+                SegmentedControl(Meal.entries.map { it.label.take(5) }, meal, { meal = it })
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onAdd(foodEntry(data, name, amount!!, Meal.entries[meal])) }, enabled = ok) {
+                Text("ADD", style = Type.label, color = if (ok) Palette.Accent else Palette.Faint)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL", style = Type.label, color = Palette.Muted) } },
+    )
+}
+
+@Composable
+private fun BodyDialog(waist: Int?, chest: Int?, onDismiss: () -> Unit, onSave: (Int?, Int?) -> Unit) {
+    var w by remember { mutableStateOf(waist?.toString().orEmpty()) }
+    var c by remember { mutableStateOf(chest?.toString().orEmpty()) }
+    val wv = w.toIntOrNull()?.takeIf { it in 40..200 }
+    val cv = c.toIntOrNull()?.takeIf { it in 50..200 }
+    val ok = (w.isEmpty() || wv != null) && (c.isEmpty() || cv != null)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = LocalTheme.current.bgMid,
+        title = { Text("WAIST AND CHEST", style = Type.label, color = Palette.Muted) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
+                Text("Waist", style = Type.small, color = Palette.Muted)
+                NumberField(w, "cm", Modifier.fillMaxWidth()) { w = it }
+                Text("Chest", style = Type.small, color = Palette.Muted)
+                NumberField(c, "cm", Modifier.fillMaxWidth()) { c = it }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(wv, cv) }, enabled = ok) { Text("SAVE", style = Type.label, color = if (ok) Palette.Accent else Palette.Faint) }
+        },
         dismissButton = { TextButton(onClick = onDismiss) { Text("CANCEL", style = Type.label, color = Palette.Muted) } },
     )
 }

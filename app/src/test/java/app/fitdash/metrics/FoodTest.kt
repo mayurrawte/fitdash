@@ -1,0 +1,36 @@
+package app.fitdash.metrics
+
+import app.fitdash.TODAY
+import app.fitdash.at
+import app.fitdash.settings.DayJournal
+import app.fitdash.settings.FoodEntry
+import app.fitdash.settings.Meal
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalTime
+
+class FoodTest {
+    @Test fun `recent foods put the most eaten first with their latest kcal`() {
+        val days = mapOf(
+            TODAY.minusDays(1) to DayJournal(food = listOf(FoodEntry(at(TODAY.minusDays(1), 9), "Poha", 250, Meal.BREAKFAST), FoodEntry(at(TODAY.minusDays(1), 13), "Dal rice", 500, Meal.LUNCH))),
+            TODAY to DayJournal(food = listOf(FoodEntry(at(TODAY, 9), "poha ", 300, Meal.BREAKFAST))),
+        )
+        assertEquals(listOf("poha" to 300, "Dal rice" to 500), recentFoods(days))
+    }
+
+    @Test fun `meal follows the time of day`() {
+        assertEquals(Meal.BREAKFAST, mealAt(LocalTime.of(8, 0)))
+        assertEquals(Meal.LUNCH, mealAt(LocalTime.of(13, 30)))
+        assertEquals(Meal.SNACK, mealAt(LocalTime.of(17, 0)))
+        assertEquals(Meal.DINNER, mealAt(LocalTime.of(21, 0)))
+    }
+
+    @Test fun `measurements list only days with one, oldest first`() {
+        val days = mapOf(TODAY to DayJournal(waistCm = 86), TODAY.minusDays(7) to DayJournal(waistCm = 88, chestCm = 100), TODAY.minusDays(3) to DayJournal(food = emptyList()))
+        assertEquals(listOf(Measurement(TODAY.minusDays(7), 88, 100), Measurement(TODAY, 86, null)), measurements(days))
+    }
+
+    @Test fun `waist to height`() {
+        assertEquals(0.5, waistToHeight(88, 1.76), 1e-9)
+    }
+}

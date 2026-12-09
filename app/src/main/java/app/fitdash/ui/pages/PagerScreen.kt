@@ -276,7 +276,7 @@ private fun LogWaterLargeText() = PagePreview(3)
 
 @Preview(heightDp = 900)
 @Composable
-private fun LogTags() = PagePreview(3, initialSegment = 3)
+private fun LogTags() = PagePreview(3, initialSegment = 4)
 
 @Preview(heightDp = 1500)
 @Composable
