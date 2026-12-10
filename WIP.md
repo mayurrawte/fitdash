@@ -1,5 +1,13 @@
 # WIP — handoff
 
+## 10 Dec 2026: v0.11.3 (code 15) ready on `food-body`, `main` fast-forwarded, nothing pushed
+
+New since 0.11.2: Food log (kcal target, recent foods, Indian presets, search over `assets/foods.tsv`: 677 INDB dishes at standard portions plus 566 mealmate estimates marked "about"; rebuild with `tools/foods/build.py`), waist and chest on Body, weekly review food row. INDB has no declared licence and the authors were not contacted (Mayur's choice); credit is in Settings → About.
+
+First-read hang fixed and checked on the Pixel: Health Connect serves reads on one system_server thread (`hc-fg-0`) and finishes them even after fitdash is killed. The week is now saved before the full read (1f45cc2), and daily sums are asked 30 days at a time with burned calories for 30 days only (f461aaa). A cold start with no cache now finishes the full 180-day read in about 64 s, where before it ran more than 8 minutes. Trade-off: the calories chart has no burned calories older than 30 days.
+
+Next: Mayur pushes `main`, `food-body` and tag v0.11.3, then uploads the AAB. Later: per-workout sums cost about 7 s of the week read (aggregate only the last few, rest on open); meal chips in the food dialog cut off ("BREAK", "DINNE"); Routine rebase.
+
 ## 4 Dec 2026: v0.11.2 (code 14) submitted to Play production review
 
 `speed` is pushed and `main` is fast-forwarded to it; tags v0.11.0, v0.11.1, v0.11.2. Production review submitted 4 Dec with full rollout and managed publishing off, so it goes live on approval. The listing was submitted with it: Breath icon and feature graphic (both labelled AI-made), new description, and 8 screenshots of the three looks from demo data (`adb shell am start -n app.fitdash/.MainActivity --ez demo true`, cropped to 1080x2160). Play required Billing Library 8.0.0 (code 12 was rejected). Premium shows as "Coming soon" in Settings until the `premium` product exists in Play; create it only after the brief server is deployed. Code 14 also fixes white status bar icons on the light looks when the phone is in dark mode (the splash reset them).

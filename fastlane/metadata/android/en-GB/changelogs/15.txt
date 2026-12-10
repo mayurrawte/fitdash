@@ -1,0 +1,5 @@
+Food log with a daily calorie target, and search across 1,200 Indian dishes.
+One-tap common foods: roti, rice, dal, sabzi, poha, idli, dosa and chai.
+Waist and chest measurements, with waist-to-height.
+The weekly review now shows your average calories a day.
+Much faster first load on phones with months of health data.
