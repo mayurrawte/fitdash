@@ -47,7 +47,10 @@ import app.fitdash.ui.formatSigned
 import app.fitdash.ui.formatSteps
 import app.fitdash.ui.metricName
 import app.fitdash.ui.theme.Palette
+import app.fitdash.metrics.weekFood
 import app.fitdash.metrics.weekReview
+import app.fitdash.settings.DayJournal
+import java.time.LocalDate
 import app.fitdash.ui.components.WeekReviewCard
 import app.fitdash.ui.components.ListRow
 import app.fitdash.ui.components.NavIcons
@@ -58,7 +61,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 @Composable
-fun TrendsPage(data: TodayData, chrome: PageChrome) {
+fun TrendsPage(data: TodayData, chrome: PageChrome, journal: Map<LocalDate, DayJournal> = emptyMap()) {
     var segment by rememberSaveable { mutableIntStateOf(0) }
     val showBody = LocalPrefs.current.showBody
     val history = data.daysBack > 30
@@ -81,7 +84,7 @@ fun TrendsPage(data: TodayData, chrome: PageChrome) {
             return@PageColumn
         }
         weekReview(data.series, if (data.isToday) data.date.minusDays(1) else data.date)?.let { review ->
-            item(key = "week-review") { WeekReviewCard(review, Modifier.padding(bottom = Space.s), regularity = data.regularity?.value?.sri, regularityLast = data.regularityLastWeek) }
+            item(key = "week-review") { WeekReviewCard(review, Modifier.padding(bottom = Space.s), regularity = data.regularity?.value?.sri, regularityLast = data.regularityLastWeek, food = weekFood(journal, review.end, LocalPrefs.current.kcalGoal)) }
         }
         item(key = "insights") {
             SectionCard("INSIGHTS", Modifier.padding(bottom = Space.s)) {

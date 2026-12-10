@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.fitdash.metrics.MetricKind
+import app.fitdash.metrics.WeekFood
 import app.fitdash.metrics.WeekReview
 import app.fitdash.metrics.WeekRow
 import app.fitdash.ui.formatDuration
@@ -55,7 +56,7 @@ private fun change(r: WeekRow): String? {
 
 // Last seven complete days against the seven before: one sentence on the biggest change, then a row per metric.
 @Composable
-fun WeekReviewCard(review: WeekReview, modifier: Modifier = Modifier, regularity: Int? = null, regularityLast: Int? = null, onDismiss: (() -> Unit)? = null) {
+fun WeekReviewCard(review: WeekReview, modifier: Modifier = Modifier, regularity: Int? = null, regularityLast: Int? = null, food: WeekFood? = null, onDismiss: (() -> Unit)? = null) {
     SectionCard("LAST 7 DAYS", modifier, trailing = "vs week before") {
         if (onDismiss != null) {
             Row(Modifier.fillMaxWidth().padding(bottom = Space.s), verticalAlignment = Alignment.Top) {
@@ -88,6 +89,16 @@ fun WeekReviewCard(review: WeekReview, modifier: Modifier = Modifier, regularity
                     DeltaArrow(d > 0, Modifier.padding(start = Space.s, end = 4.dp))
                     Text(formatSigned(d), style = Type.secondary, color = Palette.Muted)
                 }
+            }
+        }
+        if (food != null) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Food a day", Modifier.weight(1f), style = Type.small, color = Palette.Muted)
+                Text("${formatSteps(food.avgKcal.toLong())} kcal", style = Type.small, color = Palette.Text)
+                Text(
+                    if (food.daysOver == 0) "on target" else "${food.daysOver} of ${food.daysLogged} days over",
+                    Modifier.padding(start = Space.s), style = Type.secondary, color = Palette.Muted,
+                )
             }
         }
     }

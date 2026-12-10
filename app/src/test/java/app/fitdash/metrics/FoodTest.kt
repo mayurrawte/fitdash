@@ -33,4 +33,11 @@ class FoodTest {
     @Test fun `waist to height`() {
         assertEquals(0.5, waistToHeight(88, 1.76), 1e-9)
     }
+
+    @Test fun `week food averages only logged days and counts days over`() {
+        fun day(kcal: Int) = DayJournal(food = listOf(FoodEntry(at(TODAY, 13), "Thali", kcal, Meal.LUNCH)))
+        val days = mapOf(TODAY to day(2400), TODAY.minusDays(1) to day(1800), TODAY.minusDays(3) to day(1500), TODAY.minusDays(9) to day(3000))
+        assertEquals(WeekFood(1900, 1, 3), weekFood(days, TODAY, 2000))
+        assertEquals(null, weekFood(days - TODAY, TODAY, 2000))
+    }
 }

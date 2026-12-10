@@ -58,7 +58,9 @@ import app.fitdash.metrics.morningAlert
 import app.fitdash.metrics.rangeStatus
 import app.fitdash.metrics.rangeWord
 import app.fitdash.metrics.showWeekReview
+import app.fitdash.metrics.weekFood
 import app.fitdash.metrics.weekReview
+import app.fitdash.settings.DayJournal
 import app.fitdash.metrics.workoutIcon
 import app.fitdash.ui.LocalPrefs
 import app.fitdash.ui.bandAdvice
@@ -158,6 +160,7 @@ fun TodayPage(
     onDismissWeekReview: () -> Unit = {},
     onLook: (ThemeChoice) -> Unit = {},
     onLooksSeen: () -> Unit = {},
+    days: Map<LocalDate, DayJournal> = emptyMap(),
 ) {
     val r = data.readiness
     val score = (r as? ReadinessResult.Ready)?.score
@@ -273,7 +276,7 @@ fun TodayPage(
                 RowGroup { data.suggestions.drop(1).forEachIndexed { i, s -> ListRow(suggestionIcon(s.kind), suggestionText(s), null, divider = i > 0) } }
             }
         }
-        if (review != null && !prefs.focus) revealItem("week", 3) { WeekReviewCard(review, onDismiss = onDismissWeekReview) }
+        if (review != null && !prefs.focus) revealItem("week", 3) { WeekReviewCard(review, food = weekFood(days, review.end, prefs.kcalGoal), onDismiss = onDismissWeekReview) }
         if (!prefs.focus) revealItem("hero", 4) {
             val s = data.sleep
             val onSteps = s == null && hasSteps

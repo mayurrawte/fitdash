@@ -57,6 +57,7 @@ import app.fitdash.settings.FoodEntry
 import app.fitdash.settings.Meal
 import app.fitdash.metrics.mealAt
 import app.fitdash.metrics.measurements
+import app.fitdash.metrics.commonFoods
 import app.fitdash.metrics.recentFoods
 import app.fitdash.metrics.waistToHeight
 import androidx.compose.material3.OutlinedTextField
@@ -258,7 +259,7 @@ fun LogPage(
                         }
                     }
                 }
-                val recent = recentFoods(days)
+                val recent = recentFoods(days).let { r -> (r + commonFoods.filter { c -> r.none { it.first.equals(c.first, true) } }).take(8) }
                 item(key = "food-add") {
                     Column(Modifier.padding(horizontal = Space.l), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (recent.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

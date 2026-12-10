@@ -123,6 +123,7 @@ fun PagerScreen(
     var workout by remember { mutableStateOf<Workout?>(null) }
     val settings by store.flow.collectAsState()
     val journal = remember { JournalStore.get(context) }
+    val days by journal.flow.collectAsState()
     val today = if (data.isToday) data.date else LocalDate.now()
 
     LaunchedEffect(openPage) {
@@ -183,11 +184,12 @@ fun PagerScreen(
                             onDismissWeekReview = { store.update { it.copy(weekReviewSeen = today) } },
                             onLook = { look -> store.update { it.copy(theme = look) } },
                             onLooksSeen = { store.update { it.copy(looksSeen = true) } },
+                            days = days,
                         )
                         1 -> SleepPage(data, chrome)
                         2 -> ActivityPage(data, chrome, settings.miles, { workout = it })
                         3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep)
-                        else -> TrendsPage(data, chrome)
+                        else -> TrendsPage(data, chrome, days)
                     }
                 }
             }
