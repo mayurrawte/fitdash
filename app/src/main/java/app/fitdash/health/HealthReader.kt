@@ -123,7 +123,6 @@ class HealthReader(private val context: Context) : HealthSource {
         fun from(start: ZonedDateTime) = maxOf(start.toInstant(), since ?: start.toInstant())
         val longRange = TimeRangeFilter.between(from(longStart), now.toInstant())
         val shortRange = TimeRangeFilter.between(from(shortStart), now.toInstant())
-        val longLocal = TimeRangeFilter.between(longStart.toLocalDateTime(), now.toLocalDateTime())
         val shortLocal = TimeRangeFilter.between(shortStart.toLocalDateTime(), now.toLocalDateTime())
 
         // Every type is read concurrently; Health Connect serves them in parallel and this is where the time goes.
@@ -155,30 +154,30 @@ class HealthReader(private val context: Context) : HealthSource {
             } else emptyList()
         }
 
-        val metrics = buildSet<AggregateMetric<*>> {
-            if (can(StepsRecord::class)) add(StepsRecord.COUNT_TOTAL)
-            if (can(DistanceRecord::class)) add(DistanceRecord.DISTANCE_TOTAL)
-            if (can(TotalCaloriesBurnedRecord::class)) add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
-        }
-        val dailyGroupsAsync = async {
-            if (metrics.isEmpty()) emptyList() else orEmptyList("daily activity") {
-                client.aggregateGroupByPeriod(
-                    AggregateGroupByPeriodRequest(metrics = metrics, timeRangeFilter = longLocal, timeRangeSlicer = Period.ofDays(1)),
-                )
+        // Health Connect sums on one thread; 180 days in one request kept it busy for over ten minutes on a Pixel.
+        fun byDay(metrics: Set<AggregateMetric<*>>, start: ZonedDateTime, what: String) = async {
+            if (metrics.isEmpty()) emptyList() else orEmptyList(what) {
+                val end = now.toLocalDateTime()
+                generateSequence(start.toLocalDateTime()) { it.plusDays(30) }.takeWhile { it < end }.toList().flatMap { from ->
+                    client.aggregateGroupByPeriod(
+                        AggregateGroupByPeriodRequest(metrics, TimeRangeFilter.between(from, minOf(from.plusDays(30), end)), Period.ofDays(1)),
+                    )
+                }
             }
         }
+        val dailyGroupsAsync = byDay(
+            buildSet {
+                if (can(StepsRecord::class)) add(StepsRecord.COUNT_TOTAL)
+                if (can(DistanceRecord::class)) add(DistanceRecord.DISTANCE_TOTAL)
+            },
+            longStart, "daily activity",
+        )
+        // Burned calories include resting energy Health Connect works out minute by minute, the slowest sum by far.
+        val caloriesAsync = byDay(
+            if (can(TotalCaloriesBurnedRecord::class)) setOf(TotalCaloriesBurnedRecord.ENERGY_TOTAL) else emptySet(), shortStart, "daily calories",
+        )
         val totals = GENERIC_TYPES.filter { it.dailyTotal != null && can(it.type) }
-        val dailyTotalsAsync = async {
-            if (totals.isEmpty()) emptyList() else orEmptyList("daily totals") {
-                client.aggregateGroupByPeriod(
-                    AggregateGroupByPeriodRequest(
-                        metrics = totals.map { it.dailyTotal!!.metric }.toSet(),
-                        timeRangeFilter = longLocal,
-                        timeRangeSlicer = Period.ofDays(1),
-                    ),
-                )
-            }
-        }
+        val dailyTotalsAsync = byDay(totals.map { it.dailyTotal!!.metric }.toSet(), longStart, "daily totals")
         val waterAsync = async {
             if (can(HydrationRecord::class)) orEmptyMap("water") {
                 client.aggregateGroupByPeriod(
@@ -192,14 +191,17 @@ class HealthReader(private val context: Context) : HealthSource {
         }
         val hourly = hourlyAsync.await()
         val dailyGroups = dailyGroupsAsync.await()
+        val calories = caloriesAsync.await()
         val dailyTotals = dailyTotalsAsync.await()
         val waterDaily = waterAsync.await()
-        val daily = dailyGroups.map {
+        val activityByDay = dailyGroups.associateBy { it.startTime.toLocalDate() }
+        val kcalByDay = calories.associate { it.startTime.toLocalDate() to (it.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0) }
+        val daily = (activityByDay.keys + kcalByDay.keys).sorted().map { date ->
                 DayActivity(
-                    date = it.startTime.toLocalDate(),
-                    steps = it.result[StepsRecord.COUNT_TOTAL] ?: 0L,
-                    distanceMeters = it.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0,
-                    kcal = it.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories ?: 0.0,
+                    date = date,
+                    steps = activityByDay[date]?.result?.get(StepsRecord.COUNT_TOTAL) ?: 0L,
+                    distanceMeters = activityByDay[date]?.result?.get(DistanceRecord.DISTANCE_TOTAL)?.inMeters ?: 0.0,
+                    kcal = kcalByDay[date] ?: 0.0,
                 )
             }.filter { it.steps > 0 || it.distanceMeters > 0 || it.kcal > 0 }
 
@@ -211,7 +213,7 @@ class HealthReader(private val context: Context) : HealthSource {
         val sources = types.map { info ->
             val metric = volumeMetrics[info.type]
             val apps = if (metric != null) {
-                (dailyGroups.map { it.result } + dailyTotals.map { it.result }).filter { metric in it }.flatMap { r -> r.dataOrigins.map { it.packageName } }.toSet()
+                (dailyGroups + calories + dailyTotals).map { it.result }.filter { metric in it }.flatMap { r -> r.dataOrigins.map { it.packageName } }.toSet()
             } else lists.getValue(info.type).map { it.metadata.dataOrigin.packageName }.toSet()
             SourceStatus(info.label, can(info.type), apps.isNotEmpty(), apps)
         }
