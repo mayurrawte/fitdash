@@ -310,6 +310,23 @@ class TodayViewModelTest {
         assertEquals(now.toInstant(), store.cached!!.readAt)
     }
 
+    @Test fun `without a cache the week is saved before the full read finishes`() {
+        val store = MemoryStore()
+        val source = FakeSource(gate = CompletableDeferred())
+        TodayViewModel(source, { now }, work = Dispatchers.Main, store = store).load()
+        assertEquals(7L, store.cached!!.snapshot.windowDays)
+        assertEquals(Instant.EPOCH, store.cached!!.fullReadAt)
+        source.gate!!.complete(Unit)
+        assertEquals(now.toInstant(), store.cached!!.fullReadAt)
+    }
+
+    @Test fun `a saved week still gets a full read on the next launch`() {
+        val store = MemoryStore(CachedSnapshot(withData.copy(windowDays = 7), now.minusMinutes(5).toInstant(), Instant.EPOCH))
+        val source = FakeSource()
+        TodayViewModel(source, { now }, work = Dispatchers.Main, store = store).load()
+        assertEquals(listOf<Instant?>(null), source.sinces)
+    }
+
     @Test fun `without a cache the first read is full and is saved`() {
         val store = MemoryStore()
         val source = FakeSource()

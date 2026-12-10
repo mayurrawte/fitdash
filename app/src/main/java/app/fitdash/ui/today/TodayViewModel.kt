@@ -358,6 +358,9 @@ class TodayViewModel(
                             snapshot = augmented
                             lastNow = now
                             _state.value = TodayUiState.Ready(built.first, built.second, refreshing = true)
+                            // Saved before the full read: if fitdash is closed during it, the next launch shows the week at
+                            // once instead of waiting behind the read Health Connect is still finishing. EPOCH keeps a full read due.
+                            if (days == 7L) store?.let { st -> withContext(work) { st.save(CachedSnapshot(quick, now.toInstant(), Instant.EPOCH)) } }
                         }
                     }
                     val seen = confirmedWater
