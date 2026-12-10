@@ -322,6 +322,7 @@ fun SettingsSheet(
                 RowGroup {
                     ListRow(NavIcons.sparkle, "Open source · GPL-3.0", null, onClick = { uri.openUri(GITHUB_URL) })
                     ListRow(NavIcons.today, "View on GitHub", null, onClick = { uri.openUri(GITHUB_URL) }, divider = true)
+                    ListRow(NavIcons.meal, "Food values", "Indian Nutrient Databank (INDB), Anuvaad Solutions and University of Edinburgh; other dishes are our estimates", onClick = { uri.openUri("https://pmc.ncbi.nlm.nih.gov/articles/PMC11277795") }, divider = true)
                     ListRow(NavIcons.clock, "Version ${BuildConfig.VERSION_NAME}", null, divider = true)
                 }
             }

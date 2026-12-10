@@ -40,4 +40,12 @@ class FoodTest {
         assertEquals(WeekFood(1900, 1, 3), weekFood(days, TODAY, 2000))
         assertEquals(null, weekFood(days - TODAY, TODAY, 2000))
     }
+
+    @Test fun `dish search matches word starts and puts databank dishes first`() {
+        val dishes = parseDishes("Dal makhani\t1 katori\t110\t5.0\t0\nPanchmel dal\t1 katori\t166\t7.1\t0\nDal Tadka\t1 serving\t220\t12\t1\nbroken line\n")
+        assertEquals(3, dishes.size)
+        assertEquals(listOf("Dal makhani", "Dal Tadka", "Panchmel dal"), searchDishes(dishes, "dal").map { it.name })
+        assertEquals(listOf("Dal makhani"), searchDishes(dishes, "dal mak").map { it.name })
+        assertEquals(emptyList<Dish>(), searchDishes(dishes, "  "))
+    }
 }

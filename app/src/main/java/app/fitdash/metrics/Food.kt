@@ -22,6 +22,24 @@ val commonFoods = listOf(
     "Poha, 1 plate" to 250, "Idli, 2" to 140, "Dosa" to 170, "Chai with sugar" to 90,
 )
 
+// One row of assets/foods.tsv. approx marks dishes estimated by us rather than taken from the Indian Nutrient Databank.
+data class Dish(val name: String, val portion: String, val kcal: Int, val proteinG: Double, val approx: Boolean)
+
+fun parseDishes(text: String): List<Dish> = text.lineSequence().mapNotNull { line ->
+    val f = line.split('\t')
+    if (f.size < 5) null else Dish(f[0], f[1], f[2].toIntOrNull() ?: return@mapNotNull null, f[3].toDoubleOrNull() ?: 0.0, f[4] == "1")
+}.toList()
+
+// Every typed word must start a word of the dish; names that start with the query come first.
+fun searchDishes(dishes: List<Dish>, query: String, limit: Int = 5): List<Dish> {
+    val q = query.lowercase().split(Regex("[^a-z]+")).filter { it.isNotEmpty() }
+    if (q.isEmpty()) return emptyList()
+    return dishes.filter { d ->
+        val words = d.name.lowercase().split(Regex("[^a-z]+"))
+        q.all { t -> words.any { it.startsWith(t) } }
+    }.sortedWith(compareBy<Dish> { !it.name.lowercase().startsWith(q.first()) }.thenBy { it.approx }.thenBy { it.name.length }).take(limit)
+}
+
 data class WeekFood(val avgKcal: Int, val daysOver: Int, val daysLogged: Int)
 
 // Only days with food logged count, so a day you forgot doesn't read as a fast.

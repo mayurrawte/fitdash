@@ -1,5 +1,10 @@
 package app.fitdash.ui.pages
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,7 +62,10 @@ import app.fitdash.settings.FoodEntry
 import app.fitdash.settings.Meal
 import app.fitdash.metrics.mealAt
 import app.fitdash.metrics.measurements
+import app.fitdash.metrics.Dish
 import app.fitdash.metrics.commonFoods
+import app.fitdash.metrics.parseDishes
+import app.fitdash.metrics.searchDishes
 import app.fitdash.metrics.recentFoods
 import app.fitdash.metrics.waistToHeight
 import androidx.compose.material3.OutlinedTextField
@@ -491,6 +499,10 @@ private fun FoodDialog(data: TodayData, onDismiss: () -> Unit, onAdd: (FoodEntry
     var meal by remember { mutableIntStateOf(mealAt(if (data.isToday) LocalTime.now() else LocalTime.NOON).ordinal) }
     val amount = kcal.toIntOrNull()?.takeIf { it > 0 }
     val ok = name.isNotBlank() && amount != null
+    val context = LocalContext.current
+    val dishes by produceState(emptyList<Dish>()) { value = withContext(Dispatchers.IO) { context.assets.open("foods.tsv").bufferedReader().use { parseDishes(it.readText()) } } }
+    var picked by remember { mutableStateOf<String?>(null) }
+    val matches = remember(dishes, name) { if (name.length < 2 || name == picked) emptyList() else searchDishes(dishes, name) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = LocalTheme.current.bgMid,
@@ -498,6 +510,15 @@ private fun FoodDialog(data: TodayData, onDismiss: () -> Unit, onAdd: (FoodEntry
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Space.m)) {
                 OutlinedTextField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), placeholder = { Text("Dal rice", style = Type.body, color = Palette.Faint) }, textStyle = Type.body, singleLine = true, colors = fieldColours())
+                matches.forEach { d ->
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).tappable({
+                        val short = if (d.name.length > 40) d.name.substringBefore(" (").take(40) else d.name
+                        name = short; picked = short; kcal = d.kcal.toString()
+                    }, "${d.name}, ${d.portion}, ${d.kcal} kcal").padding(vertical = 6.dp)) {
+                        Text(d.name, style = Type.small, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${d.portion} · ${if (d.approx) "about " else ""}${d.kcal} kcal", style = Type.secondary, color = Palette.Muted)
+                    }
+                }
                 NumberField(kcal, "kcal", Modifier.fillMaxWidth(), digits = 4) { kcal = it }
                 SegmentedControl(Meal.entries.map { it.label.take(5) }, meal, { meal = it })
             }
