@@ -1,0 +1,3 @@
+Gym sessions now show each lift with its reps and rest between sets.
+A new muscle map on Activity shows which muscles you worked this week.
+Log your sets in any app that saves them to Health Connect, such as openGym.

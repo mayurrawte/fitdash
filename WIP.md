@@ -1,5 +1,11 @@
 # WIP — handoff
 
+## 16 Dec 2026: v0.12.0 (code 16), gym sets and muscle map
+
+Built from `docs/superpowers/plans/2026-12-15-gym-sets-muscle-map.md` on branch `gym`, fast-forwarded into `main`. fitdash reads `ExerciseSessionRecord.segments` (no new permission) into `Workout.sets`; `metrics/Strength.kt` maps Health Connect lifts to muscles. Workout sheet has a Sets card; Activity has a Muscles card and sheet drawn from MuscleMap (MIT, `tools/musclemap/build.py` → `assets/muscles.tsv`). Snapshot cache version 3, so the first open after updating does one full read. Checked on the Pixel with demo data only, in the Night look.
+
+Not yet checked: a real openGym session (Mayur logs one), the Calm and Bold looks. No kilograms: Health Connect has no field for load. 0.12.0 includes 0.11.3, so 0.11.3 does not need its own Play upload.
+
 ## 10 Dec 2026: v0.11.3 (code 15) ready on `food-body`, `main` fast-forwarded, nothing pushed
 
 New since 0.11.2: Food log (kcal target, recent foods, Indian presets, search over `assets/foods.tsv`: 677 INDB dishes at standard portions plus 566 mealmate estimates marked "about"; rebuild with `tools/foods/build.py`), waist and chest on Body, weekly review food row. INDB has no declared licence and the authors were not contacted (Mayur's choice); credit is in Settings → About.
