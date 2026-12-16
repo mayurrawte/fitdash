@@ -5,6 +5,8 @@ import app.fitdash.health.GenericSeries
 import app.fitdash.health.HealthSnapshot
 import app.fitdash.health.HourBucket
 import app.fitdash.health.Workout
+import app.fitdash.health.WorkoutSet
+import app.fitdash.metrics.SegmentType
 import app.fitdash.metrics.ExerciseType
 import app.fitdash.health.Sample
 import app.fitdash.health.SleepSession
@@ -40,6 +42,16 @@ object PreviewData {
 
     private val snapshot by lazy { snapshot(today) }
 
+    // Four lifts, a set every two and a half minutes from 07:00, as openGym writes them.
+    private fun gym(day: LocalDate): Workout {
+        val plan = listOf(SegmentType.BENCH_PRESS to listOf(10, 8, 8, 6), SegmentType.LAT_PULL_DOWN to listOf(12, 10, 10), SegmentType.SQUAT to listOf(8, 8, 6, 6), SegmentType.WEIGHTLIFTING to listOf(15, 12))
+        val sets = plan.flatMap { (type, reps) -> reps.map { type to it } }.mapIndexed { i, (type, reps) ->
+            val start = at(day, 7).plusSeconds(i * 150L)
+            WorkoutSet(start, start.plusSeconds(reps * 4L), type, reps)
+        }
+        return Workout(at(day, 7), at(day, 7, 40), ExerciseType.STRENGTH_TRAINING, kcal = 210.0, avgHr = 118.0, maxHr = 152.0, sets = sets)
+    }
+
     fun snapshot(today: LocalDate): HealthSnapshot {
         val days = (0..13).map { today.minusDays(it.toLong()) }
         return HealthSnapshot(
@@ -52,7 +64,8 @@ object PreviewData {
             dailyActivity = listOf(DayActivity(today, 8240, 6100.0, 2140.0)) +
                 (1..27).map { DayActivity(today.minusDays(it.toLong()), if (it == 1) 5760 else 7000L + (it % 5) * 600, 4300.0 + it * 40, 1820.0 + it * 10) },
             workouts = listOf(Workout(at(today, 18), at(today, 18, 46), ExerciseType.RUNNING, distanceMeters = 5100.0, kcal = 312.0, avgHr = 148.0, maxHr = 171.0, app = "com.fitbit.FitbitMobile")) +
-                (1..3).map { w -> val d = today.minusDays(w * 7L); Workout(at(d, 18), at(d, 18, 50), ExerciseType.RUNNING, distanceMeters = 5400.0, kcal = 330.0, avgHr = 150.0, maxHr = 172.0, app = "com.fitbit.FitbitMobile") },
+                (1..3).map { w -> val d = today.minusDays(w * 7L); Workout(at(d, 18), at(d, 18, 50), ExerciseType.RUNNING, distanceMeters = 5400.0, kcal = 330.0, avgHr = 150.0, maxHr = 172.0, app = "com.fitbit.FitbitMobile") } +
+                listOf(gym(today.minusDays(1))),
             waterDaily = mapOf(today to 1.5),
             heightMeters = 1.75,
             weightKg = 72.4,

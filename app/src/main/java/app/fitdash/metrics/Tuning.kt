@@ -40,6 +40,7 @@ object Tuning {
 
     const val MIN_WORKOUT_MINUTES = 2L
     const val MIN_WORKOUT_HR_SAMPLES = 5
+    const val STRENGTH_LOOKBACK_DAYS = 28L
     const val HR_BUCKET_MINUTES = 5
     const val HR_GAP_BUCKETS = 6
     const val MIN_HR_DAY_SAMPLES = 10
