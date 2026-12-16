@@ -3,6 +3,7 @@ package app.fitdash.ui
 import app.fitdash.health.SourceStatus
 import app.fitdash.health.Workout
 import app.fitdash.metrics.ExerciseType
+import app.fitdash.metrics.Muscle
 import app.fitdash.metrics.SegmentType
 import app.fitdash.metrics.Band
 import app.fitdash.metrics.BmiBand
@@ -411,6 +412,24 @@ fun workoutName(type: Int): String = when (type) {
 }
 
 // The session's own title when it says more than the type, else the type name.
+fun muscleName(m: Muscle): String = when (m) {
+    Muscle.CHEST -> "Chest"
+    Muscle.DELTOIDS -> "Shoulders"
+    Muscle.BICEPS -> "Biceps"
+    Muscle.TRICEPS -> "Triceps"
+    Muscle.FOREARM -> "Forearms"
+    Muscle.ABS -> "Abs"
+    Muscle.OBLIQUES -> "Obliques"
+    Muscle.UPPER_BACK -> "Upper back"
+    Muscle.LOWER_BACK -> "Lower back"
+    Muscle.TRAPEZIUS -> "Traps"
+    Muscle.GLUTEAL -> "Glutes"
+    Muscle.QUADRICEPS -> "Quads"
+    Muscle.HAMSTRING -> "Hamstrings"
+    Muscle.ADDUCTORS -> "Inner thighs"
+    Muscle.CALVES -> "Calves"
+}
+
 fun segmentName(type: Int): String = when (type) {
     SegmentType.ARM_CURL, SegmentType.DUMBBELL_CURL_LEFT_ARM, SegmentType.DUMBBELL_CURL_RIGHT_ARM -> "Curl"
     SegmentType.BACK_EXTENSION -> "Back extension"
