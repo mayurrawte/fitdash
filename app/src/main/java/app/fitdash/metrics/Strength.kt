@@ -169,7 +169,7 @@ fun muscleSets(snapshot: HealthSnapshot, date: LocalDate, zone: ZoneId, days: Lo
     return out
 }
 
-// The last day each muscle was a primary muscle of a set, over the last four weeks.
+// The last day each muscle was worked, as a main or a helping muscle, over the last four weeks.
 fun lastTrained(snapshot: HealthSnapshot, date: LocalDate, zone: ZoneId): Map<Muscle, LocalDate> {
     val from = date.minusDays(Tuning.STRENGTH_LOOKBACK_DAYS - 1)
     val out = mutableMapOf<Muscle, LocalDate>()
@@ -177,8 +177,12 @@ fun lastTrained(snapshot: HealthSnapshot, date: LocalDate, zone: ZoneId): Map<Mu
         for (s in liftSets(w)) {
             val day = s.start.atZone(zone).toLocalDate()
             if (day !in from..date) continue
-            for (m in SEGMENT_MUSCLES[s.type]?.primary.orEmpty()) if (out[m]?.isBefore(day) != false) out[m] = day
+            val work = SEGMENT_MUSCLES[s.type] ?: continue
+            for (m in work.primary + work.secondary) if (out[m]?.isBefore(day) != false) out[m] = day
         }
     }
     return out
 }
+
+// How full each muscle shows on the body map: ten sets in a week is full.
+fun muscleFill(sets: Map<Muscle, Double>): Map<Muscle, Float> = sets.mapValues { (it.value / 10).coerceAtMost(1.0).toFloat() }

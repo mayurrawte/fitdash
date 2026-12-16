@@ -121,6 +121,7 @@ fun PagerScreen(
     var showCalendar by remember { mutableStateOf(false) }
     var metric by remember { mutableStateOf<MetricRef?>(null) }
     var workout by remember { mutableStateOf<Workout?>(null) }
+    var showMuscles by remember { mutableStateOf(false) }
     val settings by store.flow.collectAsState()
     val journal = remember { JournalStore.get(context) }
     val days by journal.flow.collectAsState()
@@ -187,7 +188,7 @@ fun PagerScreen(
                             days = days,
                         )
                         1 -> SleepPage(data, chrome)
-                        2 -> ActivityPage(data, chrome, settings.miles, { workout = it })
+                        2 -> ActivityPage(data, chrome, settings.miles, { workout = it }, { showMuscles = true })
                         3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep)
                         else -> TrendsPage(data, chrome, days)
                     }
@@ -217,6 +218,7 @@ fun PagerScreen(
             if (ref is MetricRef.Fitness) FitnessSheet(ref.card, data, onDismiss = { metric = null })
             else MetricDetailSheet(ref, data, settings.miles, onDismiss = { metric = null })
         }
+        if (showMuscles) MusclesSheet(data, onDismiss = { showMuscles = false })
         workout?.let { WorkoutSheet(it, data.workoutHr[it.start].orEmpty(), settings.miles, onDismiss = { workout = null }) }
         if (showCalendar) DatePickerSheet(data.date, today, data.daysBack, onSelectDate, onDismiss = { showCalendar = false })
     }

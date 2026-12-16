@@ -53,6 +53,9 @@ data class TodayData(
     val heartDay: HeartDay? = null,
     val workouts: List<Workout> = emptyList(),
     val weekWorkouts: WeekWorkouts = WeekWorkouts(0, 0),
+    // Lifting sets per muscle in the 7 days to date, and the last day each muscle was worked in the 4 weeks to date.
+    val muscleSets: Map<Muscle, Double> = emptyMap(),
+    val lastTrained: Map<Muscle, LocalDate> = emptyMap(),
     // Heart rate inside each of the day's workouts, 30-second means, keyed by the workout's start.
     val workoutHr: Map<Instant, List<Double>> = emptyMap(),
     // How far back the day picker and trends may go: 29 days, or 179 with the history permission.
@@ -162,6 +165,8 @@ fun buildToday(snapshot: HealthSnapshot, now: ZonedDateTime, date: LocalDate = n
         workouts = dayWorkouts,
         workoutHr = dayWorkouts.associate { it.start to spanLine(snap.heartRate, it.start, it.end) },
         weekWorkouts = weekWorkouts(snap, date, zone),
+        muscleSets = muscleSets(snap, date, zone),
+        lastTrained = lastTrained(snap, date, zone),
         daysBack = snap.windowDays - 1,
         latestData = snap.latestDataTime(),
         syncApp = snap.syncApp(),

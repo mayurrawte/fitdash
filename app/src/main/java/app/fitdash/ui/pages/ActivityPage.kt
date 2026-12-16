@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,6 +12,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import app.fitdash.health.Workout
+import app.fitdash.metrics.Gender
+import app.fitdash.metrics.muscleFill
+import app.fitdash.ui.components.BodyMap
 import app.fitdash.metrics.workoutIcon
 import app.fitdash.ui.LocalPrefs
 import app.fitdash.ui.workoutTitle
@@ -57,7 +61,7 @@ private fun againstAverage(value: Double, average: Double?): Status? =
     average?.takeIf { it > 0 }?.let { scoreStatus((value / it * 100).roundToInt().coerceAtMost(100)) }
 
 @Composable
-fun ActivityPage(data: TodayData, chrome: PageChrome, miles: Boolean, onOpenWorkout: (Workout) -> Unit = {}) {
+fun ActivityPage(data: TodayData, chrome: PageChrome, miles: Boolean, onOpenWorkout: (Workout) -> Unit = {}, onOpenMuscles: () -> Unit = {}) {
     val a = data.activity
     val zone = ZoneId.systemDefault()
     @Composable fun opener(kind: MetricKind) = metricOpener(MetricRef.Kind(kind))
@@ -143,6 +147,19 @@ fun ActivityPage(data: TodayData, chrome: PageChrome, miles: Boolean, onOpenWork
                     style = Type.tiny,
                     color = Palette.Muted,
                 )
+            }
+        }
+        if (data.lastTrained.isNotEmpty()) {
+            item(key = "muscles") {
+                SectionCard(
+                    "MUSCLES · 7 DAYS",
+                    Modifier.padding(top = Space.m),
+                    trailing = data.muscleSets.takeIf { it.isNotEmpty() }?.let { "${it.size} worked" } ?: "none this week",
+                    onClick = onOpenMuscles,
+                    description = "Muscles details",
+                ) {
+                    BodyMap(muscleFill(data.muscleSets), LocalPrefs.current.gender == Gender.FEMALE, Modifier.fillMaxWidth().height(170.dp))
+                }
             }
         }
         if (data.activityWeek.any { it.steps != null }) {

@@ -4,9 +4,10 @@ import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -55,12 +56,13 @@ fun BodyMap(fill: Map<Muscle, Float>, female: Boolean, modifier: Modifier = Modi
     val worked = fill.filterValues { it > 0f }.keys.joinToString { muscleName(it).lowercase() }
     Row(
         modifier.semantics { contentDescription = if (worked.isEmpty()) "Body map, no muscles worked" else "Body map, worked: $worked" },
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     ) {
         listOf("front" to front, "back" to back).forEach { (view, box) ->
-            Canvas(Modifier.weight(1f).aspectRatio(box.width / box.height)) {
-                val scale = size.width / box.width
-                withTransform({ scale(scale, scale, Offset.Zero) }) {
+            Canvas(Modifier.weight(1f).fillMaxHeight()) {
+                val scale = minOf(size.width / box.width, size.height / box.height)
+                val left = (size.width - box.width * scale) / 2
+                withTransform({ translate(left, 0f); scale(scale, scale, Offset.Zero) }) {
                     translate(-box.left, -box.top) {
                         for (shape in views[view].orEmpty()) {
                             val f = shape.muscle?.let { fill[it] }?.coerceIn(0f, 1f)

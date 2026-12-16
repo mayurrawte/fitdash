@@ -76,7 +76,7 @@ class StrengthTest {
         assertEquals(1.0, muscleSets(snap, TODAY, IST)[Muscle.QUADRICEPS]!!, 1e-9)
     }
 
-    @Test fun `last trained keeps the latest day of a primary muscle`() {
+    @Test fun `last trained keeps the latest day a muscle was worked`() {
         val snap = HealthSnapshot(
             workouts = listOf(
                 gym(set(1, SegmentType.DEADLIFT, day = TODAY.minusDays(12)), day = TODAY.minusDays(12)),
@@ -86,7 +86,8 @@ class StrengthTest {
         )
         val last = lastTrained(snap, TODAY, IST)
         assertEquals(TODAY.minusDays(3), last[Muscle.HAMSTRING])
-        assertEquals(null, last[Muscle.UPPER_BACK])
+        assertEquals(TODAY.minusDays(3), last[Muscle.UPPER_BACK])
+        assertEquals(null, last[Muscle.ABS])
         assertEquals(null, last[Muscle.CHEST])
     }
 
