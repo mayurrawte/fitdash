@@ -3,6 +3,7 @@ package app.fitdash.ui
 import app.fitdash.health.SourceStatus
 import app.fitdash.health.Workout
 import app.fitdash.metrics.ExerciseType
+import app.fitdash.metrics.SegmentType
 import app.fitdash.metrics.Band
 import app.fitdash.metrics.BmiBand
 import app.fitdash.metrics.Component
@@ -410,6 +411,39 @@ fun workoutName(type: Int): String = when (type) {
 }
 
 // The session's own title when it says more than the type, else the type name.
+fun segmentName(type: Int): String = when (type) {
+    SegmentType.ARM_CURL, SegmentType.DUMBBELL_CURL_LEFT_ARM, SegmentType.DUMBBELL_CURL_RIGHT_ARM -> "Curl"
+    SegmentType.BACK_EXTENSION -> "Back extension"
+    SegmentType.BALL_SLAM -> "Ball slam"
+    SegmentType.BARBELL_SHOULDER_PRESS, SegmentType.SHOULDER_PRESS -> "Shoulder press"
+    SegmentType.BENCH_PRESS -> "Bench press"
+    SegmentType.BENCH_SIT_UP, SegmentType.SIT_UP -> "Sit-up"
+    SegmentType.BURPEE -> "Burpee"
+    SegmentType.CRUNCH -> "Crunch"
+    SegmentType.DEADLIFT -> "Deadlift"
+    SegmentType.DOUBLE_ARM_TRICEPS_EXTENSION, SegmentType.DUMBBELL_TRICEPS_EXTENSION_LEFT_ARM, SegmentType.DUMBBELL_TRICEPS_EXTENSION_RIGHT_ARM,
+    SegmentType.DUMBBELL_TRICEPS_EXTENSION_TWO_ARM, SegmentType.SINGLE_ARM_TRICEPS_EXTENSION -> "Triceps extension"
+    SegmentType.DUMBBELL_FRONT_RAISE, SegmentType.FRONT_RAISE -> "Front raise"
+    SegmentType.DUMBBELL_LATERAL_RAISE, SegmentType.LATERAL_RAISE -> "Lateral raise"
+    SegmentType.DUMBBELL_ROW -> "Dumbbell row"
+    SegmentType.FORWARD_TWIST, SegmentType.UPPER_TWIST -> "Twist"
+    SegmentType.HIP_THRUST -> "Hip thrust"
+    SegmentType.JUMPING_JACK -> "Jumping jacks"
+    SegmentType.JUMP_ROPE -> "Skipping"
+    SegmentType.KETTLEBELL_SWING -> "Kettlebell swing"
+    SegmentType.LAT_PULL_DOWN -> "Lat pull-down"
+    SegmentType.LEG_CURL -> "Leg curl"
+    SegmentType.LEG_EXTENSION -> "Leg extension"
+    SegmentType.LEG_PRESS -> "Leg press"
+    SegmentType.LEG_RAISE -> "Leg raise"
+    SegmentType.LUNGE -> "Lunge"
+    SegmentType.MOUNTAIN_CLIMBER -> "Mountain climber"
+    SegmentType.PLANK -> "Plank"
+    SegmentType.PULL_UP -> "Pull-up"
+    SegmentType.SQUAT -> "Squat"
+    else -> "Other lift"
+}
+
 fun workoutTitle(w: Workout): String {
     val name = workoutName(w.type)
     val t = w.title ?: return name

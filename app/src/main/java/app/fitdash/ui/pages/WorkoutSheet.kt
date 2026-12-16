@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.fitdash.health.Workout
+import app.fitdash.metrics.WorkoutIcon
+import app.fitdash.metrics.exercises
 import app.fitdash.metrics.paceSecondsPerKm
 import app.fitdash.metrics.workoutIcon
 import app.fitdash.ui.components.GapLine
@@ -38,6 +40,7 @@ import app.fitdash.ui.components.SectionCard
 import app.fitdash.ui.components.TileGrid
 import app.fitdash.ui.components.workoutIconVector
 import app.fitdash.ui.formatDuration
+import app.fitdash.ui.segmentName
 import app.fitdash.ui.formatNumber
 import app.fitdash.ui.formatPace
 import app.fitdash.ui.formatSteps
@@ -78,6 +81,7 @@ fun WorkoutSheet(workout: Workout, line: List<Double>, miles: Boolean, onDismiss
                 style = Type.tiny,
                 color = Palette.Muted,
             )
+            SetsCard(workout)
             if (line.size >= MIN_SESSION_HR_SAMPLES) {
                 SectionCard("HEART RATE", Modifier.padding(top = Space.l), trailing = workout.avgHr?.let { "avg ${it.roundToInt()} · max ${workout.maxHr?.roundToInt() ?: "—"} bpm" }) {
                     GapLine("workout-hr-${workout.start}", line, Modifier.fillMaxWidth().height(90.dp))
@@ -102,6 +106,36 @@ fun WorkoutSheet(workout: Workout, line: List<Double>, miles: Boolean, onDismiss
                     "This session has no distance, calories or heart rate attached.",
                     Modifier.padding(horizontal = Space.xl, vertical = Space.l),
                     style = Type.body,
+                    color = Palette.Muted,
+                )
+            }
+        }
+    }
+}
+
+// Each lift with its reps per set and the usual rest, from the sets the logging app saved to Health Connect.
+@Composable
+private fun SetsCard(workout: Workout) {
+    val blocks = exercises(workout)
+    if (blocks.isEmpty()) {
+        if (workoutIcon(workout.type) == WorkoutIcon.STRENGTH) {
+            Text(
+                "Log sets in an app that saves them to Health Connect, such as openGym, and they show here.",
+                Modifier.padding(horizontal = Space.xl, vertical = Space.s),
+                style = Type.small,
+                color = Palette.Muted,
+            )
+        }
+        return
+    }
+    val sets = blocks.sumOf { it.reps.size }
+    SectionCard("SETS", Modifier.padding(top = Space.l), trailing = "$sets ${if (sets == 1) "set" else "sets"} · ${blocks.sumOf { it.reps.sum() }} reps") {
+        blocks.forEachIndexed { i, b ->
+            Row(Modifier.fillMaxWidth().padding(top = if (i == 0) 0.dp else Space.s), verticalAlignment = Alignment.CenterVertically) {
+                Text(segmentName(b.type), Modifier.weight(1f), style = Type.small, color = Palette.Text)
+                Text(
+                    b.reps.joinToString(", ") + (b.restSeconds?.let { " · rest ${it / 60}:${"%02d".format(it % 60)}" } ?: ""),
+                    style = Type.secondary,
                     color = Palette.Muted,
                 )
             }
