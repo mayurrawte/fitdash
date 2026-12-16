@@ -17,6 +17,8 @@ data class HourBucket(val start: Instant, val steps: Long) : Serializable
 
 data class DayActivity(val date: LocalDate, val steps: Long, val distanceMeters: Double, val kcal: Double) : Serializable
 
+data class WorkoutSet(val start: Instant, val end: Instant, val type: Int, val reps: Int) : Serializable
+
 data class Workout(
     val start: Instant,
     val end: Instant,
@@ -28,6 +30,7 @@ data class Workout(
     val avgHr: Double? = null,
     val maxHr: Double? = null,
     val app: String = "",
+    val sets: List<WorkoutSet> = emptyList(),
 ) : Serializable {
     val duration: Duration get() = Duration.between(start, end)
 }

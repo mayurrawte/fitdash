@@ -10,6 +10,7 @@ import androidx.health.connect.client.aggregate.AggregateMetric
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
@@ -295,6 +296,10 @@ class HealthReader(private val context: Context) : HealthSource {
                         avgHr = inSession.takeIf { it.size >= Tuning.MIN_WORKOUT_HR_SAMPLES }?.map { it.value }?.average(),
                         maxHr = inSession.takeIf { it.size >= Tuning.MIN_WORKOUT_HR_SAMPLES }?.maxOf { it.value },
                         app = s.metadata.dataOrigin.packageName,
+                        sets = s.segments
+                            .filter { it.segmentType != ExerciseSegment.EXERCISE_SEGMENT_TYPE_REST && it.segmentType != ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE }
+                            .sortedBy { it.startTime }
+                            .map { WorkoutSet(it.startTime, it.endTime, it.segmentType, it.repetitions) },
                     )
                 }
             }.awaitAll()
