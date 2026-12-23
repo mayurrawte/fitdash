@@ -113,7 +113,7 @@ private fun CircleButton(icon: ImageVector, description: String, onClick: () -> 
 private fun ArrowButton(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(44.dp)
+            .size(48.dp)
             .alpha(if (enabled) 1f else 0.3f)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)

@@ -39,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,13 +120,12 @@ fun LogPage(
     onRemoveNutrient: (NutrientKind, Instant) -> Unit,
     onAddSleep: (Instant, Instant) -> Unit = { _, _ -> },
     onRemoveSleep: () -> Unit = {},
-    initialSegment: Int = 0,
+    segment: Int = 0,
+    onSegment: (Int) -> Unit = {},
 ) {
     val prefs = LocalPrefs.current
     val haptic = LocalHapticFeedback.current
     val segments = listOf("Water", "Sleep", "Food", "Body", "Tags")
-    // Without a watch, typing in last night's sleep is the main thing to do here.
-    var segment by rememberSaveable { mutableIntStateOf(if (prefs.phoneOnly && initialSegment == 0) 1 else initialSegment) }
     // Protein and caffeine are written to Health Connect, which the Play build does not ask to do.
     val kinds = if (BuildConfig.FLAVOR == "play") emptyList() else NutrientKind.entries
     val pillBorder = Palette.Accent.copy(alpha = 0.45f)
@@ -157,7 +158,7 @@ fun LogPage(
     }
     Box(Modifier.fillMaxSize()) {
         PageColumn(chrome, accent = Palette.Rem) {
-            item(key = "segments") { SegmentedControl(segments, segment, { segment = it }) }
+            item(key = "segments") { SegmentedControl(segments, segment, onSegment) }
             if (segments[segment] == "Water") {
                 revealItem("water", 0) {
                     HeroCard(null, "Water", tint = Tint.WATER) {
@@ -184,8 +185,8 @@ fun LogPage(
                 if (data.isToday) {
                     item(key = "water-add") {
                         Row(Modifier.padding(horizontal = Space.l).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Pill("+250", Palette.Accent, pillBorder, { add(250) }, Modifier.weight(1f))
-                            Pill("+500", Palette.Accent, pillBorder, { add(500) }, Modifier.weight(1f))
+                            Pill("+250 ml", Palette.Accent, pillBorder, { add(250) }, Modifier.weight(1f))
+                            Pill("+500 ml", Palette.Accent, pillBorder, { add(500) }, Modifier.weight(1f))
                             Pill("Custom", Palette.Text, Palette.Divider, { custom = "water" }, Modifier.weight(1f))
                         }
                     }
@@ -230,7 +231,7 @@ fun LogPage(
                             },
                             Modifier.fillMaxWidth(),
                         )
-                        Text(problem ?: "Saved to Health Connect, like a watch would", style = Type.small, color = if (problem != null) Palette.Warn else Palette.Muted)
+                        Text(problem ?: "Saves to Health Connect, like a watch would", style = Type.small, color = if (problem != null) Palette.Warn else Palette.Muted)
                     }
                 }
                 savedNight?.let { saved ->
@@ -259,10 +260,11 @@ fun LogPage(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             MiniRing("food", (eaten.toFloat() / prefs.kcalGoal), Palette.Text, diameter = 72.dp, stroke = 7.dp)
                             Column(Modifier.padding(start = Space.l)) {
+                                Text("Eaten", style = Type.body, color = Palette.Muted)
                                 NumberWithUnits(listOf(eaten.toString() to "kcal"), style = Type.hero)
                                 val left = prefs.kcalGoal - eaten
                                 Text(if (left >= 0) "$left left of ${prefs.kcalGoal}" else "${-left} over ${prefs.kcalGoal}", style = Type.body, color = if (left >= 0) Palette.Muted else Palette.Warn)
-                                if (burned != null && burned > 0) Text("Burned $burned · ${if (burned >= eaten) "${burned - eaten} under" else "${eaten - burned} over"}", style = Type.small, color = Palette.Muted)
+                                if (eaten > 0 && burned != null && burned > 0) Text("Burned $burned · ${if (burned >= eaten) "${burned - eaten} under" else "${eaten - burned} over"}", style = Type.small, color = Palette.Muted)
                             }
                         }
                     }
@@ -293,7 +295,7 @@ fun LogPage(
                                 trailing = {
                                     Text(
                                         "Remove",
-                                        Modifier.clip(RoundedCornerShape(8.dp)).tappable({ journal.removeFood(data.date, entry.at) }, "Remove ${entry.name}").padding(Space.s),
+                                        Modifier.clip(RoundedCornerShape(8.dp)).tappable({ journal.removeFood(data.date, entry) }, "Remove ${entry.name}").padding(Space.s),
                                         style = Type.label,
                                         color = Palette.Accent,
                                     )
@@ -311,6 +313,7 @@ fun LogPage(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 MiniRing("protein", (grams / prefs.proteinGoalG).toFloat(), Palette.Text, diameter = 72.dp, stroke = 7.dp)
                                 Column(Modifier.padding(start = Space.l)) {
+                                    Text("Protein", style = Type.body, color = Palette.Muted)
                                     NumberWithUnits(listOf(grams.roundToInt().toString() to "g"), style = Type.hero)
                                     Text("of ${prefs.proteinGoalG} g", style = Type.body, color = Palette.Muted)
                                 }
@@ -319,6 +322,7 @@ fun LogPage(
                     } else revealItem("caffeine", 0) {
                         HeroCard(null, "Caffeine", tint = Tint.SAND) {
                             Column {
+                                Text("Caffeine", style = Type.body, color = Palette.Muted)
                                 NumberWithUnits(listOf(list.size.toString() to if (list.size == 1) "cup" else "cups"), style = Type.hero)
                                 Text(list.maxOfOrNull { it.at }?.let { "Last at ${clock(it, zone)}" } ?: "None today", style = Type.body, color = Palette.Muted)
                             }
@@ -406,7 +410,8 @@ fun LogPage(
                                 val on = day != null && tag in day.tags
                                 Row(
                                     Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) Palette.Accent else Palette.Chip)
-                                        .tappable({ journal.toggle(data.date, tag) }, tag.label)
+                                        .tappable({ journal.toggle(data.date, tag) }, null)
+                                        .semantics { selected = on }
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -520,7 +525,7 @@ private fun FoodDialog(data: TodayData, onDismiss: () -> Unit, onAdd: (FoodEntry
                     }
                 }
                 NumberField(kcal, "kcal", Modifier.fillMaxWidth(), digits = 4) { kcal = it }
-                SegmentedControl(Meal.entries.map { it.label.take(5) }, meal, { meal = it })
+                SegmentedControl(Meal.entries.map { it.label }, meal, { meal = it })
             }
         },
         confirmButton = {

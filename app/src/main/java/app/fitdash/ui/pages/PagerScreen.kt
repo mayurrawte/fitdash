@@ -28,9 +28,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -139,6 +141,8 @@ fun PagerScreen(
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, state.aiText)
         context.startActivity(Intent.createChooser(send, "Ask AI about my data"))
     }
+    // Without a watch, typing in last night's sleep is the main thing to do on Log.
+    var logSegment by rememberSaveable { mutableIntStateOf(if (settings.phoneOnly) 1 else 0) }
     val chrome = PageChrome(
         date = data.date,
         today = today,
@@ -186,10 +190,11 @@ fun PagerScreen(
                             onLook = { look -> store.update { it.copy(theme = look) } },
                             onLooksSeen = { store.update { it.copy(looksSeen = true) } },
                             days = days,
+                            onLogWater = { logSegment = 0; goTo(3) },
                         )
                         1 -> SleepPage(data, chrome)
                         2 -> ActivityPage(data, chrome, settings.miles, { workout = it }, { showMuscles = true })
-                        3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep)
+                        3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep, logSegment, { logSegment = it })
                         else -> TrendsPage(data, chrome, days)
                     }
                 }
@@ -208,7 +213,7 @@ fun PagerScreen(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     goTo(i)
                 },
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 22.dp).padding(bottom = 22.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 12.dp),
             )
         }
         if (sharing) ShareRender(data, onDone = { sharing = false })
@@ -280,7 +285,7 @@ private fun LogWaterLargeText() = PagePreview(3)
 
 @Preview(heightDp = 900)
 @Composable
-private fun LogTags() = PagePreview(3, initialSegment = 4)
+private fun LogTags() = PagePreview(3, segment = 4)
 
 @Preview(heightDp = 1500)
 @Composable
@@ -301,14 +306,14 @@ private fun ChipsWrapped() {
 }
 
 @Composable
-private fun PagePreview(page: Int, data: TodayData = PreviewData.today(21, 30), initialSegment: Int = 0) {
+private fun PagePreview(page: Int, data: TodayData = PreviewData.today(21, 30), segment: Int = 0) {
     val chrome = PageChrome(data.date, data.date, false, 29, {}, {}, {}, {}, {}, {})
     FitdashTheme {
         Box(Modifier.fillMaxSize()) {
             ThemedBackground()
             when (page) {
                 0 -> TodayPage(data, chrome, {}, {}, {}, {})
-                3 -> LogPage(data, chrome, JournalStore(File("journal-preview.json")), {}, {}, { _, _ -> }, { _, _ -> }, initialSegment = initialSegment)
+                3 -> LogPage(data, chrome, JournalStore(File("journal-preview.json")), {}, {}, { _, _ -> }, { _, _ -> }, segment = segment)
                 4 -> TrendsPage(data, chrome)
                 else -> SleepPage(data, chrome)
             }

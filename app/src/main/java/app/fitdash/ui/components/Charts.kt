@@ -68,6 +68,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.font.FontWeight
@@ -96,7 +97,7 @@ import kotlin.math.sin
 // Touch-to-read for charts. A tap shows the value under the finger for a moment; press and hold, then drag, to scrub.
 // Horizontal drags are only claimed after a long press so the pager keeps its swipe.
 @Composable
-fun rememberScrub(count: Int): Pair<State<Int?>, Modifier> {
+fun rememberScrub(count: Int, start: Dp = 0.dp, end: Dp = 0.dp): Pair<State<Int?>, Modifier> {
     val index = remember { mutableStateOf<Int?>(null) }
     val haptic = LocalHapticFeedback.current
     var hideJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
@@ -107,18 +108,20 @@ fun rememberScrub(count: Int): Pair<State<Int?>, Modifier> {
         hideJob?.cancel()
         if (!sticky && i != null) hideJob = scope.launch { kotlinx.coroutines.delay(2500); index.value = null }
     }
+    // start and end are the parts of the canvas kept for labels, outside the plot.
+    fun PointerInputScope.slot(x: Float) = ((x - start.toPx()) / (size.width - start.toPx() - end.toPx()) * count).toInt().coerceIn(0, count - 1)
     val modifier = Modifier
         .pointerInput(count) {
-            detectTapGestures(onTap = { show((it.x / size.width * count).toInt().coerceIn(0, count - 1), sticky = false) })
+            detectTapGestures(onTap = { show(slot(it.x), sticky = false) })
         }
         .pointerInput(count) {
             detectDragGesturesAfterLongPress(
-                onDragStart = { show((it.x / size.width * count).toInt().coerceIn(0, count - 1), sticky = true) },
+                onDragStart = { show(slot(it.x), sticky = true) },
                 onDragEnd = { show(index.value, sticky = false) },
                 onDragCancel = { index.value = null },
             ) { change, _ ->
                 change.consume()
-                show((change.position.x / size.width * count).toInt().coerceIn(0, count - 1), sticky = true)
+                show(slot(change.position.x), sticky = true)
             }
         }
     return index to modifier
@@ -199,7 +202,7 @@ fun Hypnogram(key: String, stages: List<SleepStage>, modifier: Modifier = Modifi
     val labelStyle = Type.tiny
     val lanes = listOf("AWAKE", "REM", "LIGHT", "DEEP")
     // Press anywhere to read the stage under the finger and when it ran.
-    val (scrub, scrubModifier) = rememberScrub(SCRUB_SLICES)
+    val (scrub, scrubModifier) = rememberScrub(SCRUB_SLICES, start = 44.dp)
     val clock24 = LocalPrefs.current.clock24
     val bubbleFill = Palette.Text
     val bubbleText = Palette.Background
@@ -399,7 +402,7 @@ fun GapLine(
     val lo = all.min()
     val hi = all.max()
     val span = (hi - lo).takeIf { it > 0 } ?: 1.0
-    val (scrub, scrubModifier) = rememberScrub(values.size)
+    val (scrub, scrubModifier) = rememberScrub(values.size, end = if (showMinMax) 34.dp else 0.dp)
     val bubbleFill = Palette.Text
     val bubbleText = Palette.Background
     val bubbleStyle = Type.tiny.copy(fontWeight = FontWeight.Medium)
@@ -409,7 +412,7 @@ fun GapLine(
             val w = size.width - labelWidth
             val pad = 4.dp.toPx()
             fun y(v: Double) = pad + (size.height - 2 * pad) * (1 - ((v - lo) / span).toFloat())
-            fun x(i: Int, n: Int) = if (n <= 1) 0f else i * w / (n - 1)
+            fun x(i: Int, n: Int) = (i + 0.5f) * w / n
             // Each run of consecutive known points becomes one monotone cubic curve.
             fun runs(list: List<Double?>): List<Path> {
                 val out = mutableListOf<Path>()

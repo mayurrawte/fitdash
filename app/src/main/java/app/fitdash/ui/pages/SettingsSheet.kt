@@ -231,7 +231,7 @@ fun SettingsSheet(
                     }, "Once last night syncs: recovery, sleep and what to do today")
                 }
             }
-            item { Label("FEEL") }
+            item { Label("LOOK AND FEEL") }
             item { SegmentedControl(ThemeChoice.entries.map { it.label }, settings.theme.ordinal, { i ->
                 store.update { it.copy(theme = ThemeChoice.entries[i]) }
                 scope.launch { FitdashWidget().updateAll(context.applicationContext) }

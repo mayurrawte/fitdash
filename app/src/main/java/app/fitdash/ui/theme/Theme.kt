@@ -14,6 +14,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -192,5 +194,7 @@ fun TintScope(tint: Tint?, content: @Composable () -> Unit) {
     val t = LocalTheme.current
     if (tint == null) return content()
     val ink = t.tintInk[tint.ordinal]
-    CompositionLocalProvider(LocalTheme provides t.copy(card = t.tints[tint.ordinal], muted = ink, faint = ink, hairline = t.text.copy(alpha = 0.12f)), content = content)
+    // Status colours are tuned for the plain card; on a light tint they need to be darker to stay readable.
+    val deepen = if (t.bgBottom.luminance() > 0.5f) 0.28f else 0f
+    CompositionLocalProvider(LocalTheme provides t.copy(card = t.tints[tint.ordinal], good = lerp(t.good, Color.Black, deepen), warn = lerp(t.warn, Color.Black, deepen), bad = lerp(t.bad, Color.Black, deepen), muted = ink, faint = ink, hairline = t.text.copy(alpha = 0.12f)), content = content)
 }

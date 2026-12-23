@@ -161,6 +161,7 @@ fun TodayPage(
     onLook: (ThemeChoice) -> Unit = {},
     onLooksSeen: () -> Unit = {},
     days: Map<LocalDate, DayJournal> = emptyMap(),
+    onLogWater: () -> Unit = {},
 ) {
     val r = data.readiness
     val score = (r as? ReadinessResult.Ready)?.score
@@ -238,7 +239,7 @@ fun TodayPage(
             val headline = data.suggestions.firstOrNull()?.takeIf { prefs.showSuggestions }
             val ready = r as? ReadinessResult.Ready
             val card = if (look === BOLD) look.copy(card = look.accent, hairline = look.accent, text = look.onAccent, muted = Color(0xFFC9D0EC), faint = Color(0xFFC9D0EC), accent = look.orb2) else look
-            CompositionLocalProvider(LocalTheme provides card) { StripCard(null, null) {
+            CompositionLocalProvider(LocalTheme provides card) { StripCard(metricOpener(MetricRef.Kind(MetricKind.RECOVERY)), "Recovery details") {
                 Column {
                     Text(if (data.isToday) "TODAY" else formatDate(data.date).uppercase(), style = Type.label, color = Palette.Accent)
                     if (ready != null && look !== LOOK) Row(Modifier.padding(top = Space.s), verticalAlignment = Alignment.CenterVertically) {
@@ -303,7 +304,7 @@ fun TodayPage(
                         "hero-hypnogram-${data.date}",
                         s.stages,
                         Modifier.padding(start = Space.m, bottom = 6.dp).weight(1f).height(70.dp),
-                        colours = StageType.entries.associateWith { if (it == StageType.AWAKE) Palette.Sun else Color.White },
+                        colours = StageType.entries.associateWith { if (it == StageType.AWAKE) Palette.Accent else Palette.Text },
                     )
                 }
             }
@@ -317,7 +318,8 @@ fun TodayPage(
                     stepsStreak?.let { Text(it, Modifier.padding(top = Space.s), style = Type.small, color = Palette.Muted) }
                 }
             }
-            add { m ->
+            // Night and Bold already show the score in the readout card.
+            if (r !is ReadinessResult.Ready || look === LOOK) add { m ->
                 StatTile(
                     "Recovery", null, null,
                     when (r) {
@@ -398,7 +400,7 @@ fun TodayPage(
                 sleep,
                 steps,
                 { m -> NumberTile("HRV", NavIcons.activity, listOf((h?.hrv?.roundToInt()?.toString() ?: "—") to "ms"), m, note = h?.hrv?.let { rangeNote(it, h.hrvRange, Good.HIGHER) }, onClick = metricOpener(MetricRef.Kind(MetricKind.HRV)), description = "HRV details", tint = tint(Tint.WATER)) },
-                { m -> NumberTile("Water", NavIcons.drop, listOf(formatLiters(data.waterLiters) to "L"), m, note = "of ${formatLiters(data.waterGoal)} L", onClick = { onOpen(3) }, description = "Log water", tint = tint(Tint.SAND)) },
+                { m -> NumberTile("Water", NavIcons.drop, listOf(formatLiters(data.waterLiters) to "L"), m, note = "of ${formatLiters(data.waterGoal)} L", onClick = onLogWater, description = "Log water", tint = tint(Tint.SAND)) },
             ))
         }
         val insight = if (data.isToday) insightOfDay(data.series, data.tagEffects, data.date, data.goals.steps) else null
@@ -411,7 +413,7 @@ fun TodayPage(
             }
         }
         if (prefs.focus && look === LOOK) revealItem("water", 6) {
-            StripCard({ onOpen(3) }, "Log water", tint = Tint.WATER) {
+            StripCard(onLogWater, "Log water", tint = Tint.WATER) {
                 Icon(NavIcons.drop, null, Modifier.padding(end = Space.m).size(18.dp), tint = Palette.Muted)
                 Text("Water", Modifier.weight(1f), style = Type.body, color = Palette.Text)
                 Text("${formatLiters(data.waterLiters)} of ${formatLiters(data.waterGoal)} L", style = Type.body, color = Palette.Muted)
@@ -425,7 +427,6 @@ fun TodayPage(
                         ListRow(
                             NavIcons.heart, "Heart rate",
                             h?.restingHr?.let { "${it.roundToInt()} bpm resting" } ?: "latest ${hd.latest.value.roundToInt()} bpm",
-                            Modifier.semantics { contentDescription = "Heart rate details" },
                             onClick = metricOpener(MetricRef.Kind(MetricKind.HEART_RATE)),
                             trailing = { HeartDayLine("heart-row-${data.date}", hd.line, Modifier.size(70.dp, 28.dp)) },
                         )
@@ -437,7 +438,7 @@ fun TodayPage(
                         ListRow(NavIcons.flame, "${workouts.size} workouts", subtitle, Modifier.semantics { contentDescription = "${workouts.size} workouts, ${if (expanded) "collapse" else "expand"}" }, onClick = { expanded = !expanded }, divider = hd != null)
                     }
                     if (workouts.size == 1 || expanded) workouts.forEach { w ->
-                        ListRow(workoutIconVector(workoutIcon(w.type)), workoutTitle(w), workoutLine(w, zone, miles, prefs.clock24), Modifier.semantics { contentDescription = "${workoutTitle(w)} details" }, onClick = { onOpenWorkout(w) }, divider = hd != null || workouts.size > 1)
+                        ListRow(workoutIconVector(workoutIcon(w.type)), workoutTitle(w), workoutLine(w, zone, miles, prefs.clock24), onClick = { onOpenWorkout(w) }, divider = hd != null || workouts.size > 1)
                     }
                 }
             }

@@ -11,6 +11,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,8 +42,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -84,7 +83,7 @@ fun Modifier.tileSurface(tinted: Boolean = false): Modifier =
     clip(CardShape).background(if (tinted) Brush.linearGradient(listOf(Palette.Card, lerp(Palette.Card, Color.Black, 0.06f))) else SolidColor(Palette.Card))
         .border(1.dp, Palette.Divider, CardShape)
 
-// Every tappable surface: a soft press scale, a light tick when haptics are on, and an accessibility label.
+// Every tappable surface: a soft press scale, a light tick when haptics are on, and what a tap does for TalkBack.
 @Composable
 fun Modifier.tappable(onClick: (() -> Unit)?, description: String?): Modifier {
     if (onClick == null) return this
@@ -93,11 +92,10 @@ fun Modifier.tappable(onClick: (() -> Unit)?, description: String?): Modifier {
     val haptics = LocalPrefs.current.haptics
     return this
         .pressScale(interaction)
-        .clickable(interactionSource = interaction, indication = null, role = Role.Button) {
+        .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClickLabel = description) {
             if (haptics) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         }
-        .semantics { if (description != null) contentDescription = description }
 }
 
 @Composable
@@ -309,12 +307,12 @@ fun SegmentedControl(options: List<String>, selected: Int, onSelect: (Int) -> Un
         options.forEachIndexed { i, option ->
             val on = i == selected
             Text(
-                option.uppercase(),
+                option,
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
                     .background(if (on) Palette.ChipStrong else Color.Transparent)
-                    .clickable(role = Role.Tab) { onSelect(i) }
+                    .selectable(on, role = Role.Tab) { onSelect(i) }
                     .padding(vertical = 11.dp),
                 style = Type.label,
                 color = if (on) Palette.Text else Palette.Muted,

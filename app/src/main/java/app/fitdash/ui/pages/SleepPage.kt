@@ -81,8 +81,8 @@ import java.time.ZoneId
 import kotlin.math.roundToInt
 
 private fun hoursMins(d: Duration): List<Pair<String, String>> =
-    if (d.toHours() == 0L) listOf((d.toMinutes() % 60).toString() to "mins")
-    else listOf(d.toHours().toString() to "hrs", (d.toMinutes() % 60).toString() to "mins")
+    if (d.toHours() == 0L) listOf((d.toMinutes() % 60).toString() to "m")
+    else listOf(d.toHours().toString() to "h", (d.toMinutes() % 60).toString() to "m")
 
 @Composable
 fun SleepPage(data: TodayData, chrome: PageChrome) {
@@ -93,7 +93,7 @@ fun SleepPage(data: TodayData, chrome: PageChrome) {
     @Composable fun opener(kind: MetricKind) = metricOpener(MetricRef.Kind(kind))
     PageColumn(chrome, accent = Palette.Rem) {
         if (s == null) {
-            item(key = "empty") { EmptyState(if (data.isToday) "No sleep last night" else "No sleep that night", if (LocalPrefs.current.phoneOnly) "Add last night's sleep in the Log tab." else "Wear your device to bed and sync it. Your night will show up here.") }
+            item(key = "empty") { EmptyState(if (data.isToday) "No sleep recorded last night" else "No sleep recorded that night", if (LocalPrefs.current.phoneOnly) "Add last night's sleep in the Log tab." else "Wear your device to bed and sync it. Your night will show up here.") }
         } else {
             item(key = "gauge") {
                 val colour = sleepScoreColour(s.score)
@@ -116,7 +116,7 @@ fun SleepPage(data: TodayData, chrome: PageChrome) {
                     )
                     val debt = data.fitness.sleepDebt.value.hours
                     val debtChip = ScoreChip("Sleep debt ${formatHoursShort(debt)}", debtLevel(debt), fitness = FitnessCard.SLEEP_DEBT)
-                    ScoreChips(sleepChips(s, data.goals.sleepHours) + debtChip, Modifier.padding(top = Space.s))
+                    ScoreChips(sleepChips(s, data.goals.sleepHours) + debtChip, Modifier.padding(horizontal = Space.l).padding(top = Space.s))
                     if (s.goalPercent < 100) {
                         val avg = weekHours.takeIf { it.size >= 3 }?.average()
                         Text(
@@ -169,7 +169,7 @@ fun SleepPage(data: TodayData, chrome: PageChrome) {
                                 "Overnight HR", NavIcons.heart,
                                 listOf((s.overnightHr?.let { formatNumber(it) } ?: "—") to if (s.overnightHr != null) "bpm" else ""),
                                 m, if (s.overnightHr != null && hrCeiling != null) (if (s.overnightHr <= hrCeiling) Status.GOOD else Status.FAIR) else null,
-                                onClick = opener(MetricKind.RESTING_HR), description = "Overnight heart rate details", tint = Tint.SKY,
+                                tint = Tint.SKY,
                             )
                         },
                 )

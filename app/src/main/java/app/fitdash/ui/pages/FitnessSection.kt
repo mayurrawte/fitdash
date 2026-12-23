@@ -35,6 +35,9 @@ import app.fitdash.metrics.Status
 import app.fitdash.metrics.TodayData
 import app.fitdash.ui.components.Chart
 import app.fitdash.ui.components.EmptyTrack
+import app.fitdash.ui.components.ListRow
+import app.fitdash.ui.components.NavIcons
+import app.fitdash.ui.components.RowGroup
 import app.fitdash.ui.components.SectionCard
 import app.fitdash.ui.components.SectionLabel
 import app.fitdash.ui.components.SmoothArea
@@ -80,35 +83,38 @@ private fun loadLevel(band: LoadBand) = when (band) {
 fun LazyListScope.fitnessSection(data: TodayData, chrome: PageChrome) {
     val f = data.fitness
     item(key = "fitness-label") { SectionLabel("FITNESS") }
-    item(key = "fitness-age") { FitnessAgeCard(data, chrome) }
+    if (f.fitnessAge != null) item(key = "fitness-age") { FitnessAgeCard(data) }
     item(key = "fitness-tiles") {
         val tiles = buildList<@Composable (Modifier) -> Unit> {
-            if (!f.watchVo2) add { m -> Vo2Tile(data, chrome, m, Tint.SKY) }
+            if (!f.watchVo2 && f.vo2Estimate != null) add { m -> Vo2Tile(data, m, Tint.SKY) }
             add { m -> SleepDebtTile(data, m, Tint.SAND) }
             if (f.trainingLoad != null) add { m -> LoadTile(data, m, Tint.ROSE) }
-            add { m -> CaloriesTile(data, chrome, m, Tint.PEACH) }
+            if (f.calories != null) add { m -> CaloriesTile(data, m, Tint.PEACH) }
         }
         TileGrid(tiles)
+    }
+    // One row per missing input, naming the cards it brings back, instead of an empty card for each.
+    if (f.missing.isNotEmpty()) item(key = "fitness-missing") {
+        RowGroup {
+            f.missing.entries.groupBy({ it.value }, { it.key }).entries.forEachIndexed { i, (input, cards) ->
+                val inSettings = input != MissingInput.WEIGHT && input != MissingInput.RESTING_HR
+                ListRow(NavIcons.info, missingWord(input), "For ${cards.joinToString(", ") { fitnessCardName(it) }}", onClick = if (inSettings) chrome.onMenu else null, divider = i > 0)
+            }
+        }
     }
 }
 
 @Composable
-private fun FitnessAgeCard(data: TodayData, chrome: PageChrome) {
+private fun FitnessAgeCard(data: TodayData) {
     val f = data.fitness
-    val age = f.fitnessAge
-    val missing = f.missing[FitnessCard.FITNESS_AGE]
+    val age = f.fitnessAge ?: return
     val open = metricOpener(MetricRef.Fitness(FitnessCard.FITNESS_AGE))
     SectionCard(
         "FITNESS AGE",
-        trailing = if (age != null) "tap for the formula" else null,
-        onClick = if (age != null) open else if (missing == MissingInput.WEIGHT) null else chrome.onMenu,
-        description = if (age != null) metricDescription(MetricRef.Fitness(FitnessCard.FITNESS_AGE)) else missing?.let(::missingWord),
+        trailing = "tap for the formula",
+        onClick = open,
+        description = metricDescription(MetricRef.Fitness(FitnessCard.FITNESS_AGE)),
     ) {
-        if (age == null) {
-            Text("—", style = Type.hero, color = Palette.Faint)
-            Text(missing?.let(::missingWord) ?: "", style = Type.tiny, color = Palette.Muted)
-            return@SectionCard
-        }
         val colour = bandColour(ageLevel(age.value.delta))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -138,14 +144,9 @@ private fun AgeCountUp(from: Int, to: Int) {
 }
 
 @Composable
-private fun Vo2Tile(data: TodayData, chrome: PageChrome, m: Modifier, tint: Tint) {
+private fun Vo2Tile(data: TodayData, m: Modifier, tint: Tint) {
     val f = data.fitness
-    val v = f.vo2Estimate
-    val missing = f.missing[FitnessCard.VO2]
-    if (v == null) {
-        StatTile(fitnessCardName(FitnessCard.VO2), "—", null, missing?.let(::missingWord) ?: "", m, onClick = if (missing == MissingInput.BIRTH_YEAR) chrome.onMenu else null, tint = tint) { EmptyTrack() }
-        return
-    }
+    val v = f.vo2Estimate ?: return
     val open = metricOpener(MetricRef.Fitness(FitnessCard.VO2))
     StatTile(fitnessCardName(FitnessCard.VO2), String.format(Locale.ENGLISH, "%.1f", v.value), "ml/kg/min", "tap for the formula", m, onClick = open, description = metricDescription(MetricRef.Fitness(FitnessCard.VO2)), tint = tint) {
         val values = f.vo2Series.map { it.value }
@@ -205,14 +206,8 @@ private fun LoadBar(ratio: Double, colour: Color) {
 }
 
 @Composable
-private fun CaloriesTile(data: TodayData, chrome: PageChrome, m: Modifier, tint: Tint) {
-    val f = data.fitness
-    val c = f.calories
-    val missing = f.missing[FitnessCard.CALORIES]
-    if (c == null) {
-        StatTile(fitnessCardName(FitnessCard.CALORIES), "—", null, missing?.let(::missingWord) ?: "", m, onClick = if (missing == MissingInput.WEIGHT) null else chrome.onMenu, tint = tint) { EmptyTrack() }
-        return
-    }
+private fun CaloriesTile(data: TodayData, m: Modifier, tint: Tint) {
+    val c = data.fitness.calories ?: return
     val open = metricOpener(MetricRef.Fitness(FitnessCard.CALORIES))
     // ValueText always appends the unit, so the number goes through it as a plain value; no count-up here.
     StatTile(fitnessCardName(FitnessCard.CALORIES), formatSteps(c.value.resting.toLong()), "kcal", "${formatSteps(c.value.daily.toLong())} kcal a day with your steps", m, onClick = open, description = metricDescription(MetricRef.Fitness(FitnessCard.CALORIES)), tint = tint) {

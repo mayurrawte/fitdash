@@ -25,8 +25,6 @@ import app.fitdash.ui.components.ListRow
 import app.fitdash.ui.components.RowGroup
 import app.fitdash.ui.components.SectionLabel
 import app.fitdash.ui.components.workoutIconVector
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import java.time.Duration
 import java.time.ZoneId
 import androidx.compose.ui.unit.dp
@@ -133,7 +131,7 @@ fun ActivityPage(data: TodayData, chrome: PageChrome, miles: Boolean, onOpenWork
                 item(key = "workouts") {
                     RowGroup {
                         data.workouts.forEachIndexed { i, w ->
-                            ListRow(workoutIconVector(workoutIcon(w.type)), workoutTitle(w), workoutLine(w, zone, miles, LocalPrefs.current.clock24), Modifier.semantics { contentDescription = "${workoutTitle(w)} details" }, onClick = { onOpenWorkout(w) }, divider = i > 0)
+                            ListRow(workoutIconVector(workoutIcon(w.type)), workoutTitle(w), workoutLine(w, zone, miles, LocalPrefs.current.clock24), onClick = { onOpenWorkout(w) }, divider = i > 0)
                         }
                     }
                 }

@@ -99,7 +99,6 @@ fun TileGrid(tiles: List<@Composable (Modifier) -> Unit>) {
         tiles.chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 row.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
-                if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }

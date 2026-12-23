@@ -43,9 +43,17 @@ class JournalStoreTest {
         val b = JournalStore(f, CoroutineScope(StandardTestDispatcher(testScheduler)))
         advanceUntilIdle()
         assertEquals(a.flow.value, b.flow.value)
-        b.removeFood(TODAY, at(TODAY, 13)); b.setBody(TODAY, null, null)
+        b.removeFood(TODAY, FoodEntry(at(TODAY, 13), "Dal rice", 520, Meal.LUNCH)); b.setBody(TODAY, null, null)
         advanceUntilIdle()
         assertNull(b.flow.value[TODAY])
+    }
+
+    @Test fun `removing one food keeps the others logged at the same time`() = runTest {
+        val s = JournalStore(tmp.newFile(), CoroutineScope(StandardTestDispatcher(testScheduler)))
+        val roti = FoodEntry(at(TODAY, 13), "Roti", 120, Meal.LUNCH); val dal = FoodEntry(at(TODAY, 13), "Dal", 150, Meal.LUNCH)
+        s.addFood(TODAY, roti); s.addFood(TODAY, roti); s.addFood(TODAY, dal)
+        s.removeFood(TODAY, roti)
+        assertEquals(listOf(roti, dal), s.flow.value[TODAY]!!.food)
     }
 
     @Test fun `remove drops the entry and empty days vanish`() = runTest {

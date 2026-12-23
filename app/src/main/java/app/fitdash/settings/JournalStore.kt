@@ -111,7 +111,8 @@ class JournalStore(
 
     fun addFood(date: LocalDate, entry: FoodEntry) = update(date) { d -> d.copy(food = d.food + entry) }
 
-    fun removeFood(date: LocalDate, at: Instant) = update(date) { d -> d.copy(food = d.food.filter { it.at != at }) }
+    // By entry, not time: foods added to a past day all share their meal's hour.
+    fun removeFood(date: LocalDate, entry: FoodEntry) = update(date) { d -> d.copy(food = d.food - entry) }
 
     fun setBody(date: LocalDate, waistCm: Int?, chestCm: Int?) = update(date) { d -> d.copy(waistCm = waistCm, chestCm = chestCm) }
 

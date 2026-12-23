@@ -46,12 +46,13 @@ fun HeroCard(onClick: (() -> Unit)?, description: String, modifier: Modifier = M
             .background(
                 if (tint != null) SolidColor(t.tints[tint.ordinal])
                 else if (calm) Brush.linearGradient(listOf(t.orb3.copy(alpha = 0.28f), t.card))
-                else Brush.linearGradient(listOf(t.orb2, t.orb3)),
+                else Brush.linearGradient(listOf(t.orb1, t.orb2)),
             )
             .border(1.dp, if (calm) t.chipStrong else t.hairline, CardShape)
             .padding(horizontal = Space.l, vertical = Space.m),
     ) {
         if (tint != null) TintScope(tint) { content() }
+        else if (!calm) CompositionLocalProvider(LocalContentColor provides t.onOrb, LocalTheme provides t.copy(text = t.onOrb, muted = t.onOrb, faint = t.onOrb)) { content() }
         else CompositionLocalProvider(
             LocalContentColor provides Color.White,
             LocalTheme provides t.copy(text = Color.White, muted = Color.White.copy(alpha = 0.85f), faint = Color.White.copy(alpha = 0.7f)),
