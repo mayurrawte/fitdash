@@ -18,8 +18,8 @@ android {
         applicationId = "app.fitdash"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.12.1"
+        versionCode = 18
+        versionName = "0.13.0"
     }
 
     flavorDimensions += "store"

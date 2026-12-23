@@ -1,0 +1,3 @@
+New: Routine. Build your day in Settings, by hand or with an AI app, then tick items off on Today and the Log tab. Reminders are optional.
+Empty tiles now say why: not synced yet, access is off, or your watch app doesn't share it.
+Ask AI shares your last 7 days by default. Turn on full history in Settings.

@@ -1,6 +1,7 @@
 package app.fitdash.metrics
 
 import java.time.Duration
+import app.fitdash.BuildConfig
 import app.fitdash.settings.DayJournal
 import app.fitdash.settings.RoutineOption
 import app.fitdash.settings.RoutineSlot
@@ -25,7 +26,8 @@ fun routineProgress(slot: RoutineSlot, data: TodayData, day: DayJournal?): Doubl
     "active" -> data.activity?.activeMinutes?.toDouble() ?: 0.0
     "sleep" -> (data.sleep?.asleep?.toMinutes() ?: 0) / 60.0
     "water" -> data.waterLiters * 1000
-    "protein" -> day?.protein.orEmpty().sumOf { it.amount }
+    // The Play build cannot log protein, so there it is ticked by hand.
+    "protein" -> if (BuildConfig.FLAVOR == "play") null else day?.protein.orEmpty().sumOf { it.amount }
     "workout" -> data.workouts.size.toDouble()
     else -> null
 }
@@ -44,5 +46,7 @@ fun routineDue(slots: List<RoutineSlot>, day: DayJournal?, now: LocalTime): Rout
 fun routineToRemind(slots: List<RoutineSlot>, day: DayJournal?, now: LocalTime, sent: Set<String>): List<RoutineSlot> =
     routineOpen(slots, day).filter { it.id !in sent && Duration.between(LocalTime.parse(it.time), now) in Duration.ZERO..Duration.ofHours(2) }
 
+fun routineAhead(slots: List<RoutineSlot>, day: DayJournal?, now: LocalTime) = routineOpen(slots, day).filter { LocalTime.parse(it.time) > now }
+
 fun nextRoutineTime(slots: List<RoutineSlot>, day: DayJournal?, now: LocalTime): LocalTime? =
-    routineOpen(slots, day).map { LocalTime.parse(it.time) }.filter { it > now }.minOrNull()
+    routineAhead(slots, day, now).minOfOrNull { LocalTime.parse(it.time) }

@@ -1,12 +1,14 @@
 # WIP — handoff
 
-## 23 Dec 2026: 0.13 work on `next-0.13`, not pushed, version not bumped
+## 23 Dec 2026: v0.13.0 (code 18) prepared on `next-0.13`, not pushed or tagged
 
 - Routine carried over from the `routine` branch (8080cff, now superseded): Settings › Routine to create, paste, import or edit; prompt card on Today; Routine tab on Log. Reminders run at each item's time through a one-time job (`Reminders.scheduleRoutine`), and an unanswered item no longer blocks later ones. The AI prompt asks to leave medicines out, since WorkManager can run late.
 - #6: `NOT_SHARED` in Copy.kt names what Samsung Health, Garmin Connect, Zepp and Fitbit leave out, from Google's help pages 14236613 and 14506680. Mi Fitness and Huawei had no source, so they keep the neutral wording. Empty Focus tiles say why.
 - Ask AI shares 7 days unless "Ask AI shares full history" is on.
 
-Checked on an emulator. Not on the Pixel, which still has a real routine.json from November. Next: try it there, then changelog 18, bump and release.
+- The Play build cannot log protein, so a "protein" item there is ticked by hand.
+
+Checked on an emulator in both flavours, with file import, paste, 1.3x text and the Night and Bold looks. Not on the Pixel: Mayur wants the Play version there, not test builds. 0.12.1 is staged in Play Console. Next: push, tag v0.13.0, upload the AAB to the internal track and try it from Play.
 
 ## 23 Dec 2026: v0.12.1 (code 17) released from `ui-polish`
 

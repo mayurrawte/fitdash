@@ -75,6 +75,10 @@ class RoutineTest {
         assertTrue(routineToRemind(today, DayJournal(routine = mapOf("weigh" to "")), LocalTime.of(7, 10), emptySet()).isEmpty())
     }
 
+    @Test fun `up next leaves out what is already past`() {
+        assertEquals(listOf("walk"), routineAhead(routineFor(slots, TODAY), null, LocalTime.of(12, 0)).map { it.id })
+    }
+
     @Test fun `the next reminder is the next unanswered item left today`() {
         val today = routineFor(slots, TODAY)
         assertEquals(LocalTime.of(7, 30), nextRoutineTime(today, null, LocalTime.of(7, 0)))

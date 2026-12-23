@@ -17,6 +17,7 @@ Also included:
 - Three looks: Calm, Night and Bold, or Auto to follow your phone.
 - Morning summary: one notification once last night's sleep has synced.
 - Bedtime reminder and Sunday recap: optional, off until you turn them on.
+- Routine: plan your day, tick items off and get optional reminders.
 - Insight of the day, drawn from your last 30 days.
 - Touch any trend chart to read the exact value for a day.
 - Share day: turn the day into an image and send it wherever you choose.
@@ -40,7 +41,7 @@ fitdash is free software under the GPL-3.0 licence. The full source code, includ
 
 WORKS WITH YOUR DEVICE
 
-fitdash works with any device or app that writes to Health Connect, including Fitbit, Pixel Watch and Galaxy Watch. It shows only what your device records. If something is missing, such as sleep stages or HRV, that device does not provide it, and fitdash simply leaves it out.
+fitdash works with any device or app that writes to Health Connect, including Fitbit, Pixel Watch and Galaxy Watch. It shows only what your device records. If something is missing, such as sleep stages or HRV, that device does not provide it, and fitdash says so.
 
 REQUIREMENTS
 

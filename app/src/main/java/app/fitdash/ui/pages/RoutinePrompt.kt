@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
 import app.fitdash.metrics.ROUTINE_SKIPPED
 import app.fitdash.metrics.routineDue
 import app.fitdash.metrics.routineFor
-import app.fitdash.metrics.routineOpen
+import app.fitdash.metrics.routineAhead
 import app.fitdash.metrics.suggestedOption
 import app.fitdash.settings.JournalStore
 import app.fitdash.settings.RoutineSlot
@@ -46,7 +46,7 @@ fun RoutinePrompt(routine: List<RoutineSlot>, date: LocalDate, journal: JournalS
     var choosing by remember { mutableStateOf<RoutineSlot?>(null) }
     val today = routineFor(routine, date)
     val slot = routineDue(today, days[date], LocalTime.now())
-    val next = routineOpen(today, days[date]).filter { it != slot }.take(3)
+    val next = routineAhead(today, days[date], LocalTime.now()).take(3)
     if (slot == null && next.isNotEmpty()) SectionCard("Up next") { UpNext(next, date) }
     if (slot != null) {
         val suggested = suggestedOption(slot, date)
