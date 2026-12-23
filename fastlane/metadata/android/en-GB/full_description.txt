@@ -16,6 +16,7 @@ Also included:
 - Day picker: look back at any recent day.
 - Three looks: Calm, Night and Bold, or Auto to follow your phone.
 - Morning summary: one notification once last night's sleep has synced.
+- Bedtime reminder and Sunday recap: optional, off until you turn them on.
 - Insight of the day, drawn from your last 30 days.
 - Touch any trend chart to read the exact value for a day.
 - Share day: turn the day into an image and send it wherever you choose.

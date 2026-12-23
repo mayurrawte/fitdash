@@ -1,8 +1,8 @@
 # WIP — handoff
 
-## 23 Dec 2026: UI review, sleep fixes, bedtime reminder and Sunday recap on `ui-polish` (not pushed)
+## 23 Dec 2026: v0.12.1 (code 17) prepared on `ui-polish`, not pushed or tagged
 
-Commits e81fa02 (UI review) and 52ab4ac (sleep log says Saved only once Health Connect has the night). On top:
+Commits e81fa02 (UI review) and 52ab4ac (sleep log says Saved only once Health Connect has the night). Then:
 - **Lost nights, also in 0.12.0:** `Merge.kt` split sessions by end while Health Connect reads by start, so a night begun before the cutoff midnight vanished about two days later until the weekly full read. Now split by start.
 - A night logged or removed further back than two days is read back at once (`rereadFrom` in TodayViewModel).
 - Bedtime reminder (#22): `windDown` in `metrics/Reminders.kt`; the hourly ReminderWorker queues one run for the exact time. Not built: skipping when already asleep, because Health Connect only gets the night after waking.
@@ -10,7 +10,9 @@ Commits e81fa02 (UI review) and 52ab4ac (sleep log says Saved only once Health C
 
 Checked on an emulator with real Health Connect. Not on the Pixel. When testing, never wind the clock back: Health Connect's quota goes hugely negative and every read is refused.
 
-Known, not fixed: if Health Connect refuses every read during a full read, the empty result is saved as the cache (seen with no cache present).
+If Health Connect refuses a read for quota, the cache is kept and Today says "Couldn't refresh" (`isReadRefusal`), instead of saving the gaps.
+
+Next: check on the Pixel (sleep history filled in, bedtime reminder on time, Sunday recap wording), then fast-forward `main`, tag v0.12.1 and upload the AAB.
 
 ## 16 Dec 2026: v0.12.0 (code 16), gym sets and muscle map
 

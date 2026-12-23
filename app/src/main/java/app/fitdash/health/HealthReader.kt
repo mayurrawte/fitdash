@@ -71,7 +71,7 @@ data class NudgeInputs(val waterLiters: Double, val stepsLastHour: Long, val lat
 
 class HealthReader(private val context: Context) : HealthSource {
     private val client by lazy { HealthConnectClient.getOrCreate(context) }
-    private val lostForeground = AtomicBoolean()
+    private val readRefused = AtomicBoolean()
 
     private val declared: Set<String> = run {
         val pm = context.packageManager
@@ -114,7 +114,7 @@ class HealthReader(private val context: Context) : HealthSource {
     override suspend fun grantedPermissions(): Set<String> = client.permissionController.getGrantedPermissions()
 
     override suspend fun read(now: ZonedDateTime, since: Instant?, days: Long?, onProgress: (ReadProgress) -> Unit): HealthSnapshot = withContext(Dispatchers.Default) {
-        lostForeground.set(false)
+        readRefused.set(false)
         val granted = grantedPermissions()
         fun can(type: KClass<out Record>) = HealthPermission.getReadPermission(type) in granted
 
@@ -258,7 +258,7 @@ class HealthReader(private val context: Context) : HealthSource {
             windowDays = windowDays,
         )
         // Saving this would replace the cache with a mostly empty snapshot.
-        if (lostForeground.get()) error("Health Connect stopped the read when fitdash left the screen")
+        if (readRefused.get()) error("Health Connect refused part of the read")
         snapshot
     }
 
@@ -430,7 +430,7 @@ class HealthReader(private val context: Context) : HealthSource {
         throw e
     } catch (e: Exception) {
         Log.w("fitdash", "Could not read $what", e)
-        if (e.isBackgroundRefusal()) lostForeground.set(true)
+        if (isReadRefusal(e.message)) readRefused.set(true)
         null
     }
 
@@ -455,7 +455,7 @@ class HealthReader(private val context: Context) : HealthSource {
         throw e
     } catch (e: Exception) {
         Log.w("fitdash", "Could not read ${type.simpleName}", e)
-        if (e.isBackgroundRefusal()) lostForeground.set(true)
+        if (isReadRefusal(e.message)) readRefused.set(true)
         emptyList()
     }
 }
@@ -475,4 +475,5 @@ private fun stageType(stage: Int): StageType? = when (stage) {
 }
 
 // Without the background permission, Health Connect refuses every call once the app is off screen or the phone locks.
-private fun Exception.isBackgroundRefusal() = message.orEmpty().let { "foreground" in it || "from other applications" in it }
+// Refused because fitdash left the screen or used up its call quota, as opposed to one type this device does not support.
+internal fun isReadRefusal(message: String?) = listOf("foreground", "from other applications", "quota exceeded").any { it in message.orEmpty() }
