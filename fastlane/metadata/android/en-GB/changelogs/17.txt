@@ -1,3 +1,4 @@
 Fixed: nights that began before midnight could go missing from your history for a few days.
 New reminders, off until you turn them on: bedtime, and a Sunday recap of your week.
 Clearer bottom bar, easier-to-read colours, and fixes to the food and sleep logs.
+Fixed: numbers on Today could sit crooked, with the note below cut off.

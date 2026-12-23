@@ -251,7 +251,7 @@ fun TodayPage(
                     }
                     if (headline != null) Text(suggestionText(headline), style = Type.value.copy(fontSize = 22.sp, lineHeight = 28.sp), color = Palette.Text, modifier = Modifier.padding(top = Space.s))
                     val written = brief?.text?.takeIf { data.isToday && brief.date == data.date }
-                    Text(written ?: readout(data, prefs.phoneOnly), style = Type.body.copy(fontSize = 15.sp, lineHeight = 22.sp), color = if (headline != null) Palette.Muted else Palette.Text, modifier = Modifier.padding(top = Space.s))
+                    Text(written ?: readout(data, prefs.phoneOnly, refreshing), style = Type.body.copy(fontSize = 15.sp, lineHeight = 22.sp), color = if (headline != null) Palette.Muted else Palette.Text, modifier = Modifier.padding(top = Space.s))
                     if (data.isToday && onBrief != null && written == null && data.sleep != null) {
                         val loading = brief?.loading == true && brief.date == data.date
                         Text(
@@ -538,7 +538,7 @@ internal fun TrioStat(label: String, value: Int?, previous: Int?, modifier: Modi
     }
 }
 
-private fun readout(data: TodayData, phoneOnly: Boolean): String = when (val r = data.readiness) {
+internal fun readout(data: TodayData, phoneOnly: Boolean, refreshing: Boolean): String = when (val r = data.readiness) {
     is ReadinessResult.Ready -> (if (data.isToday) morningReadout(data.sleep?.asleep, data.heart, null) else null) ?: bandAdvice(r.band)
     is ReadinessResult.Calibrating -> {
         val left = Tuning.MIN_NIGHTS - r.nights
@@ -548,5 +548,5 @@ private fun readout(data: TodayData, phoneOnly: Boolean): String = when (val r =
             if (usable.isEmpty()) null else "Usable now: ${usable.joinToString(", ")}.",
         ).joinToString(" ")
     }
-    ReadinessResult.NoData -> if (phoneOnly) "No sleep logged for last night. Add it in the Log tab." else "No data for last night. Sync your watch, then pull down to refresh."
+    ReadinessResult.NoData -> if (refreshing && data.isToday) "Reading your latest data from Health Connect…" else if (phoneOnly) "No sleep logged for last night. Add it in the Log tab." else "No data for last night. Sync your watch, then pull down to refresh."
 }

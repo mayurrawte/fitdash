@@ -5,8 +5,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -231,7 +229,8 @@ fun NumberWithUnits(parts: List<Pair<String, String>>, modifier: Modifier = Modi
                 Modifier.alignByBaseline(),
                 transitionSpec = {
                     if (still) EnterTransition.None togetherWith ExitTransition.None
-                    else (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut())
+                    // No slide: it moves the baseline, and the row keeps the mid-slide position.
+                    else fadeIn() togetherWith fadeOut()
                 },
                 label = "number",
             ) { n -> Text(n, style = style, color = Palette.Text) }
