@@ -112,7 +112,7 @@ fun buildToday(snapshot: HealthSnapshot, now: ZonedDateTime, date: LocalDate = n
     val reg = regularity(snap.sleep, date, zone)
     val vitals = vitals(snap, date, zone)
     val dayHr = heartDay(snap, date, zone)
-    val bedtime = goals.bedtime ?: medianBedtime(
+    val bedtime = goals.bedtime ?: medianClockTime(
         snap.sleep
             .filter { Duration.between(it.start, it.end).seconds >= Tuning.MIN_NIGHT_HOURS * 3600 && !it.end.atZone(zone).toLocalDate().isAfter(date) }
             .map { it.start },

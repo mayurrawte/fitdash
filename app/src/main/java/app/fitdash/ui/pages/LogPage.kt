@@ -231,7 +231,7 @@ fun LogPage(
                         Text(problem ?: "Saves to Health Connect, like a watch would", style = Type.small, color = if (problem != null) Palette.Warn else Palette.Muted)
                     }
                 }
-                savedNight?.let { (from, to) ->
+                savedNight?.takeIf { it.second.atZone(zone).toLocalDate() == data.date }?.let { (from, to) ->
                     val saved = "Saved ${formatTime(from, zone, prefs.clock24)} to ${formatTime(to, zone, prefs.clock24)}"
                     item(key = "sleep-saved") {
                         RowGroup {

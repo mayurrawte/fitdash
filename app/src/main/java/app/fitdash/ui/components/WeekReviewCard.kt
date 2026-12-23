@@ -54,6 +54,22 @@ private fun change(r: WeekRow): String? {
     }
 }
 
+// The Sunday notification: what improved most in the title, if anything did, and the week's averages below. Null for a week of zeros.
+fun weekRecap(review: WeekReview): Pair<String, String>? {
+    val rows = review.rows.filter { it.thisWeek > 0 }.ifEmpty { return null }
+    val (better, share) = rows.mapNotNull { r -> r.lastWeek?.takeIf { it > 0 }?.let { r to (r.thisWeek - it) / it } }
+        .filter { it.second >= 0.05 }.maxByOrNull { it.second } ?: (null to 0.0)
+    val diff = better?.let { it.thisWeek - (it.lastWeek ?: 0.0) } ?: 0.0
+    val title = when (better?.kind) {
+        MetricKind.SLEEP_HOURS -> "Sleep up ${(diff * 60).roundToInt()} min a night on the week before"
+        MetricKind.RECOVERY -> "Recovery up ${diff.roundToInt()} points on the week before"
+        MetricKind.STEPS -> "Steps up ${(share * 100).roundToInt()}% on the week before"
+        MetricKind.ACTIVE_MINUTES -> "Active minutes up ${(share * 100).roundToInt()}% on the week before"
+        else -> "Your last 7 days"
+    }
+    return title to rows.joinToString(" · ") { "${name(it.kind)} ${value(it.kind, it.thisWeek)}" }
+}
+
 // Last seven complete days against the seven before: one sentence on the biggest change, then a row per metric.
 @Composable
 fun WeekReviewCard(review: WeekReview, modifier: Modifier = Modifier, regularity: Int? = null, regularityLast: Int? = null, food: WeekFood? = null, onDismiss: (() -> Unit)? = null) {

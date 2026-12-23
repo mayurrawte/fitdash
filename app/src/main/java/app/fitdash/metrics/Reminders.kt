@@ -1,8 +1,10 @@
 package app.fitdash.metrics
 
 import app.fitdash.health.SleepSession
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZonedDateTime
 
 data class WakingWindow(val start: ZonedDateTime, val end: ZonedDateTime) {
@@ -33,4 +35,31 @@ fun moveDue(stepsLastHour: Long, latestStepData: Instant?, now: ZonedDateTime, w
     if (latestStepData == null || Duration.between(latestStepData, now.toInstant()) > Duration.ofMinutes(30)) return false
     if (lastNudge != null && Duration.between(lastNudge, now.toInstant()) < Duration.ofMinutes(55)) return false
     return stepsLastHour < 250
+}
+
+// When to be asleep tonight and the wake-up that gives, with the reminder half an hour before.
+data class WindDown(val asleepBy: ZonedDateTime, val wake: ZonedDateTime) {
+    val remindAt: ZonedDateTime get() = asleepBy.minusMinutes(30)
+}
+
+// The next one still ahead, from the bedtime target, else from the median wake-up of the last 14 nights less the sleep goal.
+fun windDown(sleep: List<SleepSession>, target: LocalTime?, sleepHours: Double, now: ZonedDateTime): WindDown? {
+    val goalMinutes = (sleepHours * 60).toLong()
+    val asleepBy = target ?: medianClockTime(
+        sleep.filter { Duration.between(it.start, it.end).seconds >= Tuning.MIN_NIGHT_HOURS * 3600 && it.end > now.minusDays(REGULARITY_NIGHTS).toInstant() }.map { it.end },
+        now.zone,
+    )?.minusMinutes(goalMinutes) ?: return null
+    val today = now.toLocalDate().atTime(asleepBy).atZone(now.zone)
+    val next = if (today.isAfter(now)) today else now.toLocalDate().plusDays(1).atTime(asleepBy).atZone(now.zone)
+    return WindDown(next, next.plusMinutes(goalMinutes))
+}
+
+// In the half hour before, once a night.
+fun windDownDue(plan: WindDown, now: ZonedDateTime, lastReminder: Instant?): Boolean =
+    !now.isBefore(plan.remindAt) && now.isBefore(plan.asleepBy) &&
+        (lastReminder == null || Duration.between(lastReminder, now.toInstant()) > Duration.ofHours(12))
+
+fun weekRecapDue(now: ZonedDateTime, lastSent: Instant?): Boolean {
+    if (now.dayOfWeek != DayOfWeek.SUNDAY || now.hour !in 18..21) return false
+    return lastSent == null || lastSent.atZone(now.zone).toLocalDate() != now.toLocalDate()
 }

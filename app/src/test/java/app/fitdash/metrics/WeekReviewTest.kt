@@ -1,5 +1,6 @@
 package app.fitdash.metrics
 
+import app.fitdash.ui.components.weekRecap
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -60,5 +61,20 @@ class WeekReviewTest {
 
     @Test fun `review returns when last seen the week before`() {
         assertTrue(showWeekReview(monday, monday.minusDays(7)))
+    }
+
+    @Test fun `recap leads with what improved even when something else fell further`() {
+        val r = weekReview(mapOf(MetricKind.STEPS to twoWeeks(10000.0, 6000.0), MetricKind.SLEEP_HOURS to twoWeeks(6.5, 7.0)), end)!!
+        assertEquals("Sleep up 30 min a night on the week before" to "Sleep a night 7h 0m · Steps a day 6,000", weekRecap(r))
+        assertEquals("Steps up 13% on the week before", weekRecap(weekReview(mapOf(MetricKind.STEPS to twoWeeks(8000.0, 9000.0)), end)!!)?.first)
+    }
+
+    @Test fun `a week of zeros has no recap`() {
+        assertNull(weekRecap(weekReview(mapOf(MetricKind.STEPS to twoWeeks(0.0, 0.0)), end)!!))
+    }
+
+    @Test fun `recap names no drop when nothing improved`() {
+        assertEquals("Your last 7 days", weekRecap(weekReview(mapOf(MetricKind.STEPS to twoWeeks(9000.0, 6000.0)), end)!!)?.first)
+        assertEquals("Your last 7 days", weekRecap(weekReview(mapOf(MetricKind.STEPS to twoWeeks(null, 6000.0)), end)!!)?.first)
     }
 }

@@ -1,5 +1,17 @@
 # WIP — handoff
 
+## 23 Dec 2026: UI review, sleep fixes, bedtime reminder and Sunday recap on `ui-polish` (not pushed)
+
+Commits e81fa02 (UI review) and 52ab4ac (sleep log says Saved only once Health Connect has the night). On top:
+- **Lost nights, also in 0.12.0:** `Merge.kt` split sessions by end while Health Connect reads by start, so a night begun before the cutoff midnight vanished about two days later until the weekly full read. Now split by start.
+- A night logged or removed further back than two days is read back at once (`rereadFrom` in TodayViewModel).
+- Bedtime reminder (#22): `windDown` in `metrics/Reminders.kt`; the hourly ReminderWorker queues one run for the exact time. Not built: skipping when already asleep, because Health Connect only gets the night after waking.
+- Sunday recap (#23): 6 to 10 PM, needs background access, opens Trends on today.
+
+Checked on an emulator with real Health Connect. Not on the Pixel. When testing, never wind the clock back: Health Connect's quota goes hugely negative and every read is refused.
+
+Known, not fixed: if Health Connect refuses every read during a full read, the empty result is saved as the cache (seen with no cache present).
+
 ## 16 Dec 2026: v0.12.0 (code 16), gym sets and muscle map
 
 Built from `docs/superpowers/plans/2026-12-15-gym-sets-muscle-map.md` on branch `gym`, fast-forwarded into `main`. fitdash reads `ExerciseSessionRecord.segments` (no new permission) into `Workout.sets`; `metrics/Strength.kt` maps Health Connect lifts to muscles. Workout sheet has a Sets card; Activity has a Muscles card and sheet drawn from MuscleMap (MIT, `tools/musclemap/build.py` → `assets/muscles.tsv`). Snapshot cache version 3, so the first open after updating does one full read. Checked on the Pixel with demo data only, in the Night look.

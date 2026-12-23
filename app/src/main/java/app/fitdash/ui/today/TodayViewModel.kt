@@ -63,6 +63,8 @@ sealed interface TodayUiState {
     ) : TodayUiState
 }
 
+fun Settings.goals() = Goals(stepGoal, sleepHours, waterGoalMl / 1000.0, activeGoal, birthYear, gender, bedtimeTarget)
+
 class TodayViewModel(
     private val source: HealthSource,
     private val clock: () -> ZonedDateTime = { ZonedDateTime.now() },
@@ -139,6 +141,8 @@ class TodayViewModel(
     // The night typed in this session, so it can be removed again.
     private var lastSleep: String? = null
     private var savingSleep = false
+    // A night logged or removed further back than an incremental read reaches: the next read starts there.
+    private var rereadFrom: Instant? = null
     private val _savedNight = MutableStateFlow<Pair<Instant, Instant>?>(null)
     val savedNight: StateFlow<Pair<Instant, Instant>?> = _savedNight
 
@@ -168,8 +172,6 @@ class TodayViewModel(
     }
 
     private fun currentGoals() = settings.value.goals()
-
-    private fun Settings.goals() = Goals(stepGoal, sleepHours, waterGoalMl / 1000.0, activeGoal, birthYear, gender, bedtimeTarget)
 
     private fun build(read: HealthSnapshot, now: ZonedDateTime, date: LocalDate, goals: Goals, water: Double = 0.0): Pair<TodayData, String> {
         val today = now.toLocalDate()
@@ -268,6 +270,7 @@ class TodayViewModel(
             if (id != null) {
                 lastSleep = id
                 _savedNight.value = start to end
+                rereadFrom = start
                 load()
             } else writeFailed()
         }
@@ -277,6 +280,7 @@ class TodayViewModel(
         viewModelScope.launch {
             if (source.deleteSleep(id)) {
                 lastSleep = null
+                rereadFrom = _savedNight.value?.first
                 _savedNight.value = null
                 load()
             } else messageChannel.trySend("Couldn't save to Health Connect")
@@ -371,7 +375,7 @@ class TodayViewModel(
                         }
                     }
                     val seen = confirmedWater
-                    val result = readFresh(source, raw.value, lastRead, lastFullRead, now) { _progress.value = it }
+                    val result = readFresh(source, raw.value, lastRead?.let { minOf(it, rereadFrom ?: it) }, lastFullRead, now) { _progress.value = it }
                     val read = result.snapshot
                     if (result.full) lastFullRead = now.toInstant()
                     val canAskHistory = source.historyPermission?.let { it !in granted } ?: false
@@ -388,6 +392,7 @@ class TodayViewModel(
                     confirmedWater -= seen
                     lastNow = now
                     lastRead = now.toInstant()
+                    rereadFrom = null
                     // Saved on the side: the snapshot is tens of MB and the dashboard should not wait for it.
                     store?.let { st ->
                         val cached = CachedSnapshot(read, now.toInstant(), lastFullRead ?: now.toInstant())

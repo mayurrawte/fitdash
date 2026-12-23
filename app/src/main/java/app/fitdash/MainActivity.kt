@@ -83,6 +83,7 @@ import app.fitdash.ui.today.TodayUiState
 import app.fitdash.ui.today.TodayViewModel
 import app.fitdash.ui.BriefStore
 import app.fitdash.ui.fetchBrief
+import java.time.LocalDate
 
 private const val SPLASH_MAX_MILLIS = 1200L
 private const val SPLASH_EXIT_MILLIS = 500L
@@ -168,7 +169,10 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
     val settings by store.flow.collectAsStateWithLifecycle()
     val page by openPage.collectAsStateWithLifecycle()
     LaunchedEffect(settings.backgroundRefresh, settings.phoneOnly) { BackgroundRefresh.apply(context.applicationContext, settings.backgroundRefresh || settings.phoneOnly) }
-    LaunchedEffect(settings.waterReminders, settings.moveNudge, settings.morningAlert) { Reminders.apply(context.applicationContext, settings.waterReminders || settings.moveNudge || settings.morningAlert) }
+    val reminders = settings.waterReminders || settings.moveNudge || settings.morningAlert || settings.bedtimeReminder || settings.weekRecap
+    LaunchedEffect(reminders) { Reminders.apply(context.applicationContext, reminders) }
+    // Widgets and notifications are about today, whatever day was open last.
+    LaunchedEffect(page) { if (page != null) vm.select(LocalDate.now()) }
     val state by vm.state.collectAsStateWithLifecycle()
     val savedNight by vm.savedNight.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { Premium.connect(context) }

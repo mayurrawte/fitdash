@@ -11,6 +11,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -18,6 +20,7 @@ import app.fitdash.MainActivity
 import app.fitdash.R
 import app.fitdash.health.Availability
 import app.fitdash.health.HealthReader
+import app.fitdash.health.HealthSnapshot
 import app.fitdash.health.SnapshotCache
 import app.fitdash.metrics.MetricKind
 import app.fitdash.metrics.buildToday
@@ -26,15 +29,24 @@ import app.fitdash.metrics.morningAlertDue
 import app.fitdash.metrics.moveDue
 import app.fitdash.metrics.waterDue
 import app.fitdash.metrics.wakingWindow
+import app.fitdash.metrics.weekRecapDue
+import app.fitdash.metrics.weekReview
+import app.fitdash.metrics.windDown
+import app.fitdash.metrics.windDownDue
 import app.fitdash.settings.SettingsStore
 import app.fitdash.metrics.ReadinessResult
+import app.fitdash.ui.components.weekRecap
 import app.fitdash.ui.formatDuration
 import app.fitdash.ui.formatNumber
 import app.fitdash.ui.suggestionText
 import app.fitdash.ui.formatTempDelta
+import app.fitdash.ui.formatTime
+import app.fitdash.ui.today.goals
+import app.fitdash.widget.EXTRA_PAGE
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.time.Duration
 import java.time.Instant
 import java.time.ZonedDateTime
 import java.util.Locale
@@ -42,14 +54,20 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 
 private const val WORK_NAME = "reminders"
+private const val BEDTIME_WORK = "bedtime"
 private const val CHANNEL = "reminders"
 private const val WATER_ID = 1
 private const val MOVE_ID = 2
 private const val MORNING_ID = 3
+private const val BEDTIME_ID = 4
+private const val RECAP_ID = 5
+private const val SLEEP_PAGE = 1
+private const val TRENDS_PAGE = 4
 private const val ACTION_ADD_WATER = "app.fitdash.ADD_WATER"
 
 // Every hour in the waking day: a water reminder when behind pace, and a move nudge after a still hour.
 // The morning summary runs first, once a day from 6 to 11 AM after last night syncs, on a fresh read since the cache may predate the night.
+// The bedtime reminder has a set minute, so the hourly run before it queues one more run for that time.
 // Water falls back to the cached snapshot without background access; the move nudge needs live steps, so it waits for access.
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -62,17 +80,11 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             val background = reader.backgroundPermission()
             val granted = background != null && background in reader.grantedPermissions()
             val sent = applicationContext.getSharedPreferences("reminders", Context.MODE_PRIVATE)
-            var cached = SnapshotCache(applicationContext).load()?.snapshot
+            val stored = SnapshotCache(applicationContext).load()
+            var cached = stored?.snapshot
             val lastMorning = sent.getLong("morning", 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
             if (settings.morningAlert && granted && morningAlertDue(now, lastMorning)) {
-                val fresh = try {
-                    BackgroundRefresh.read(applicationContext, reader, now)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w("fitdash", "Morning read failed", e)
-                    null
-                }
+                val fresh = readFresh(reader, now)
                 if (fresh != null) {
                     cached = fresh
                     val data = buildToday(fresh, now)
@@ -92,6 +104,30 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
                         }
                         sent.edit().putLong("morning", now.toInstant().toEpochMilli()).apply()
                     }
+                }
+            }
+            val lastRecap = sent.getLong("recap", 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+            if (settings.weekRecap && granted && weekRecapDue(now, lastRecap)) {
+                val recent = if (stored?.readAt?.atZone(now.zone)?.toLocalDate() == now.toLocalDate()) cached else readFresh(reader, now)
+                // Ends yesterday, like the card on Trends that the tap opens.
+                val review = recent?.let { weekReview(buildToday(it, now, goals = settings.goals()).series, now.toLocalDate().minusDays(1)) }
+                review?.let(::weekRecap)?.let { (title, text) ->
+                    Reminders.notify(applicationContext, RECAP_ID, title, text, page = TRENDS_PAGE)
+                    sent.edit().putLong("recap", now.toInstant().toEpochMilli()).apply()
+                }
+            }
+            val plan = if (settings.bedtimeReminder) windDown(cached?.sleep.orEmpty(), settings.bedtimeTarget, settings.sleepHours, now) else null
+            if (plan != null) {
+                val lastBedtime = sent.getLong("bedtime", 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+                if (windDownDue(plan, now, lastBedtime)) {
+                    val goal = formatDuration(Duration.between(plan.asleepBy, plan.wake))
+                    Reminders.notify(
+                        applicationContext, BEDTIME_ID, "Time to wind down",
+                        "Asleep by ${formatTime(plan.asleepBy.toLocalTime(), settings.clock24)} gives you $goal by ${formatTime(plan.wake.toLocalTime(), settings.clock24)}.", page = SLEEP_PAGE,
+                    )
+                    sent.edit().putLong("bedtime", now.toInstant().toEpochMilli()).apply()
+                } else if (now.isBefore(plan.remindAt) && Duration.between(now, plan.remindAt) < Duration.ofMinutes(90)) {
+                    Reminders.runAt(applicationContext, plan.remindAt)
                 }
             }
             val window = wakingWindow(cached?.sleep.orEmpty(), now, settings.sleepHours)
@@ -115,6 +151,16 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             Log.w("fitdash", "Reminder check failed", e)
         }
         return Result.success()
+    }
+
+    // Null when the read fails, so the other reminders in the same run still go out.
+    private suspend fun readFresh(reader: HealthReader, now: ZonedDateTime): HealthSnapshot? = try {
+        BackgroundRefresh.read(applicationContext, reader, now)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("fitdash", "Background read failed", e)
+        null
     }
 }
 
@@ -150,6 +196,11 @@ object Reminders {
         work.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
+    fun runAt(context: Context, at: ZonedDateTime) {
+        val request = OneTimeWorkRequestBuilder<ReminderWorker>().setInitialDelay(Duration.between(ZonedDateTime.now(), at).plusSeconds(1)).build()
+        WorkManager.getInstance(context).enqueueUniqueWork(BEDTIME_WORK, ExistingWorkPolicy.REPLACE, request)
+    }
+
     fun notifyWater(context: Context, drunk: Double, goal: Double) {
         val add = PendingIntent.getBroadcast(
             context, 0, Intent(context, WaterActionReceiver::class.java).setAction(ACTION_ADD_WATER),
@@ -160,21 +211,28 @@ object Reminders {
         }
     }
 
-    fun notify(context: Context, id: Int, title: String, text: String, timeoutMillis: Long = 0, extra: NotificationCompat.Builder.() -> Unit = {}) {
+    fun notify(context: Context, id: Int, title: String, text: String, timeoutMillis: Long = 0, page: Int? = null, extra: NotificationCompat.Builder.() -> Unit = {}) {
         val manager = context.getSystemService(NotificationManager::class.java)
         // One channel per kind, so each can be silenced or muted on its own in system settings.
         val (channel, name) = when (id) {
             WATER_ID -> "water" to "Water reminders"
             MOVE_ID -> "move" to "Move nudges"
             MORNING_ID -> "morning" to "Morning summary"
+            BEDTIME_ID -> "bedtime" to "Bedtime reminder"
+            RECAP_ID -> "recap" to "Sunday recap"
             else -> CHANNEL to "Reminders"
         }
         manager.createNotificationChannel(NotificationChannel(channel, name, NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = if (page == null) PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        else PendingIntent.getActivity(
+            context, id, Intent(context, MainActivity::class.java).putExtra(EXTRA_PAGE, page).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(title)
             .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
             .setAutoCancel(true)
             // Replacing a shown one (the "Logged 250 ml" update) stays silent.

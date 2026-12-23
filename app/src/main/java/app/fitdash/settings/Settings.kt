@@ -36,6 +36,8 @@ data class Settings(
     val waterReminders: Boolean = false,
     // Needs background access: it reads the last hour's steps while fitdash is closed.
     val moveNudge: Boolean = false,
+    val bedtimeReminder: Boolean = false,
+    val weekRecap: Boolean = false,
     val name: String? = null,
     val nameAsked: Boolean = false,
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
@@ -80,6 +82,8 @@ class SettingsStore(context: Context) {
         backgroundRefresh = prefs.getBoolean("backgroundRefresh", false),
         waterReminders = prefs.getBoolean("waterReminders", false),
         moveNudge = prefs.getBoolean("moveNudge", false),
+        bedtimeReminder = prefs.getBoolean("bedtimeReminder", false),
+        weekRecap = prefs.getBoolean("weekRecap", false),
         name = prefs.getString("name", null)?.takeIf { it.isNotBlank() },
         nameAsked = prefs.getBoolean("nameAsked", false),
         theme = prefs.getString("theme", null)?.let { runCatching { ThemeChoice.valueOf(it) }.getOrNull() } ?: ThemeChoice.SYSTEM,
@@ -105,6 +109,7 @@ class SettingsStore(context: Context) {
             .putBoolean("showSuggestions", s.showSuggestions).putBoolean("showBody", s.showBody).putBoolean("showSleepScore", s.showSleepScore)
             .putInt("birthYear", s.birthYear ?: 0).putString("gender", s.gender?.name).putBoolean("backgroundRefresh", s.backgroundRefresh)
             .putBoolean("waterReminders", s.waterReminders).putBoolean("moveNudge", s.moveNudge)
+            .putBoolean("bedtimeReminder", s.bedtimeReminder).putBoolean("weekRecap", s.weekRecap)
             .putString("name", s.name).putBoolean("nameAsked", s.nameAsked)
             .putString("theme", s.theme.name)
             .putInt("proteinGoalG", s.proteinGoalG).putInt("kcalGoal", s.kcalGoal).putInt("bedtimeMinutes", s.bedtimeTarget?.let { it.hour * 60 + it.minute } ?: -1)

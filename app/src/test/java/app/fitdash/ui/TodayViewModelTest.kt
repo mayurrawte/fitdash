@@ -485,6 +485,18 @@ class TodayViewModelTest {
         assertEquals(null, vm.savedNight.value)
     }
 
+    @Test fun `logging or removing an older night reads back from that night`() {
+        val source = FakeSource()
+        val vm = load(source)
+        val start = TODAY.minusDays(11).atTime(23, 0).atZone(IST).toInstant()
+        vm.addSleep(start, start.plusSeconds(8 * 3600))
+        assertTrue(source.sinces.last()!! < start)
+        vm.load()
+        assertTrue(source.sinces.last()!! > start)
+        vm.removeSleep()
+        assertTrue(source.sinces.last()!! < start)
+    }
+
     @Test fun `saving height writes metres then reads again`() {
         val source = FakeSource()
         val vm = load(source)

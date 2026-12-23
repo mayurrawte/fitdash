@@ -215,6 +215,12 @@ fun SettingsSheet(
                     if (v && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }, "When you fall behind your goal, with a +250 ml button")
             }
+            item {
+                ToggleRow("Bedtime", settings.bedtimeReminder, { v ->
+                    store.update { it.copy(bedtimeReminder = v) }
+                    if (v && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }, "Half an hour before you need to be asleep to meet your sleep goal")
+            }
             if (background != BackgroundAccess.UNSUPPORTED) {
                 item {
                     ToggleRow("Move", settings.moveNudge && background == BackgroundAccess.GRANTED, { v ->
@@ -229,6 +235,13 @@ fun SettingsSheet(
                         if (v && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                         if (v && background != BackgroundAccess.GRANTED) onAskBackground()
                     }, "Once last night syncs: recovery, sleep and what to do today")
+                }
+                item {
+                    ToggleRow("Sunday recap", settings.weekRecap && background == BackgroundAccess.GRANTED, { v ->
+                        store.update { it.copy(weekRecap = v) }
+                        if (v && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        if (v && background != BackgroundAccess.GRANTED) onAskBackground()
+                    }, "Sunday evening: your last 7 days against the 7 before")
                 }
             }
             item { Label("LOOK AND FEEL") }
