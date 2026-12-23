@@ -104,6 +104,7 @@ fun PagerScreen(
     onPhoneOnly: (Boolean) -> Unit = {},
     onAddSleep: (Instant, Instant) -> Unit = { _, _ -> },
     onRemoveSleep: () -> Unit = {},
+    savedNight: Pair<Instant, Instant>? = null,
     onAskHistory: () -> Unit = {},
     onSync: (String) -> Unit = {},
     onAskBackground: () -> Unit = {},
@@ -194,7 +195,7 @@ fun PagerScreen(
                         )
                         1 -> SleepPage(data, chrome)
                         2 -> ActivityPage(data, chrome, settings.miles, { workout = it }, { showMuscles = true })
-                        3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep, logSegment, { logSegment = it })
+                        3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep, savedNight, logSegment, { logSegment = it })
                         else -> TrendsPage(data, chrome, days)
                     }
                 }

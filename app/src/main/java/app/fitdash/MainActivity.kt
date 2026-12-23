@@ -170,6 +170,7 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
     LaunchedEffect(settings.backgroundRefresh, settings.phoneOnly) { BackgroundRefresh.apply(context.applicationContext, settings.backgroundRefresh || settings.phoneOnly) }
     LaunchedEffect(settings.waterReminders, settings.moveNudge, settings.morningAlert) { Reminders.apply(context.applicationContext, settings.waterReminders || settings.moveNudge || settings.morningAlert) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val savedNight by vm.savedNight.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { Premium.connect(context) }
     val premium by Premium.active.collectAsStateWithLifecycle()
     val onSale = Premium.product.collectAsStateWithLifecycle().value != null
@@ -262,6 +263,7 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
                     onPhoneOnly = setPhoneOnly,
                     onAddSleep = vm::addSleep,
                     onRemoveSleep = vm::removeSleep,
+                    savedNight = savedNight,
                     onAskHistory = { askPermissions.launch(vm.permissions) },
                     onAskBackground = { askPermissions.launch(setOf(BACKGROUND_PERMISSION)) },
                     openPage = page,

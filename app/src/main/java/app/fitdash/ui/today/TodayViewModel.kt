@@ -138,6 +138,9 @@ class TodayViewModel(
 
     // The night typed in this session, so it can be removed again.
     private var lastSleep: String? = null
+    private var savingSleep = false
+    private val _savedNight = MutableStateFlow<Pair<Instant, Instant>?>(null)
+    val savedNight: StateFlow<Pair<Instant, Instant>?> = _savedNight
 
     init {
         viewModelScope.launch { settings.map { it.goals() }.distinctUntilChanged().drop(1).collect { rebuild() } }
@@ -258,10 +261,13 @@ class TodayViewModel(
     }
 
     fun addSleep(start: Instant, end: Instant) {
+        if (savingSleep) return
+        savingSleep = true
         viewModelScope.launch {
-            val id = source.addSleep(start, end)
+            val id = try { source.addSleep(start, end) } finally { savingSleep = false }
             if (id != null) {
                 lastSleep = id
+                _savedNight.value = start to end
                 load()
             } else writeFailed()
         }
@@ -271,6 +277,7 @@ class TodayViewModel(
         viewModelScope.launch {
             if (source.deleteSleep(id)) {
                 lastSleep = null
+                _savedNight.value = null
                 load()
             } else messageChannel.trySend("Couldn't save to Health Connect")
         }

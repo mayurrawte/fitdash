@@ -57,6 +57,8 @@ private class FakeSource(
     val waterAdded = mutableListOf<Double>()
     val waterDeleted = mutableListOf<String>()
     val heights = mutableListOf<Double>()
+    val nightsAdded = mutableListOf<Pair<Instant, Instant>>()
+    var canDeleteSleep = true
     val stepsAdded = mutableListOf<Long>()
     val nutrientsAdded = mutableListOf<Pair<NutrientKind, Double>>()
     val nutrientTimes = mutableListOf<Instant>()
@@ -90,8 +92,13 @@ private class FakeSource(
         return "water-${waterAdded.size}"
     }
     override suspend fun deleteWater(id: String): Boolean { waterDeleted += id; return true }
-    override suspend fun addSleep(start: Instant, end: Instant): String? = if (canWrite) "sleep" else null
-    override suspend fun deleteSleep(id: String): Boolean = true
+    override suspend fun addSleep(start: Instant, end: Instant): String? {
+        delay(writeDelay)
+        if (!canWrite) return null
+        nightsAdded += start to end
+        return "sleep"
+    }
+    override suspend fun deleteSleep(id: String): Boolean = canDeleteSleep
     override suspend fun addSteps(start: Instant, end: Instant, count: Long): Boolean {
         if (canWrite) stepsAdded += count
         return canWrite
@@ -443,6 +450,39 @@ class TodayViewModelTest {
         val vm = load(FakeSource())
         vm.undoWater()
         assertEquals("Nothing to undo", withTimeoutOrNull(1000) { vm.messages.first() })
+    }
+
+    private val night = TODAY.minusDays(1).atTime(23, 0).atZone(IST).toInstant() to TODAY.atTime(7, 0).atZone(IST).toInstant()
+
+    @Test fun `a night shows as saved only once Health Connect has it`() = runTest {
+        val source = FakeSource(writeDelay = 100)
+        val vm = TodayViewModel(source, clock = { now }, work = UnconfinedTestDispatcher(testScheduler))
+        vm.load(); advanceUntilIdle()
+        vm.addSleep(night.first, night.second)
+        vm.addSleep(night.first, night.second)
+        assertEquals(null, vm.savedNight.value)
+        advanceUntilIdle()
+        assertEquals(night, vm.savedNight.value)
+        assertEquals(listOf(night), source.nightsAdded)
+    }
+
+    @Test fun `a night Health Connect rejects is not shown as saved`() = runBlocking {
+        val vm = load(FakeSource(canWrite = false))
+        vm.addSleep(night.first, night.second)
+        assertEquals("Couldn't save to Health Connect", withTimeoutOrNull(1000) { vm.messages.first() })
+        assertEquals(null, vm.savedNight.value)
+    }
+
+    @Test fun `a night stays listed until it is really removed`() {
+        val source = FakeSource()
+        val vm = load(source)
+        vm.addSleep(night.first, night.second)
+        source.canDeleteSleep = false
+        vm.removeSleep()
+        assertEquals(night, vm.savedNight.value)
+        source.canDeleteSleep = true
+        vm.removeSleep()
+        assertEquals(null, vm.savedNight.value)
     }
 
     @Test fun `saving height writes metres then reads again`() {

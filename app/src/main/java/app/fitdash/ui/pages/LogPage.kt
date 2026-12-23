@@ -120,6 +120,7 @@ fun LogPage(
     onRemoveNutrient: (NutrientKind, Instant) -> Unit,
     onAddSleep: (Instant, Instant) -> Unit = { _, _ -> },
     onRemoveSleep: () -> Unit = {},
+    savedNight: Pair<Instant, Instant>? = null,
     segment: Int = 0,
     onSegment: (Int) -> Unit = {},
 ) {
@@ -139,7 +140,6 @@ fun LogPage(
     var bed by rememberSaveable { mutableStateOf(data.bedtime ?: LocalTime.of(23, 0)) }
     var wake by rememberSaveable { mutableStateOf(LocalTime.of(7, 0)) }
     var picking by remember { mutableStateOf<Boolean?>(null) }
-    var savedNight by rememberSaveable { mutableStateOf<String?>(null) }
     val days by journal.flow.collectAsState()
     val day = days[data.date]
     val zone = ZoneId.systemDefault()
@@ -200,7 +200,7 @@ fun LogPage(
                 val (start, end) = loggedNight(bed, wake, data.date, zone)
                 val hours = Duration.between(start, end).toMinutes() / 60.0
                 val problem = when {
-                    data.sleep != null -> "This night is already in Health Connect"
+                    data.sleep != null || (savedNight != null && start < savedNight.second && end > savedNight.first) -> "This night is already in Health Connect"
                     end > Instant.now() -> "Wake-up time is still to come"
                     hours < 1 || hours > 16 -> "A night is between 1 and 16 hours"
                     else -> null
@@ -224,17 +224,15 @@ fun LogPage(
                         Pill(
                             "Save ${formatHoursShort(hours)}", if (problem == null) Palette.Accent else Palette.Faint, pillBorder,
                             {
-                                if (problem == null) {
-                                    onAddSleep(start, end)
-                                    savedNight = "Saved ${formatTime(bed, prefs.clock24)} to ${formatTime(wake, prefs.clock24)}"
-                                }
+                                if (problem == null) onAddSleep(start, end)
                             },
                             Modifier.fillMaxWidth(),
                         )
                         Text(problem ?: "Saves to Health Connect, like a watch would", style = Type.small, color = if (problem != null) Palette.Warn else Palette.Muted)
                     }
                 }
-                savedNight?.let { saved ->
+                savedNight?.let { (from, to) ->
+                    val saved = "Saved ${formatTime(from, zone, prefs.clock24)} to ${formatTime(to, zone, prefs.clock24)}"
                     item(key = "sleep-saved") {
                         RowGroup {
                             ListRow(
@@ -242,7 +240,7 @@ fun LogPage(
                                 trailing = {
                                     Text(
                                         "Remove",
-                                        Modifier.clip(RoundedCornerShape(8.dp)).tappable({ savedNight = null; onRemoveSleep() }, "Remove $saved").padding(Space.s),
+                                        Modifier.clip(RoundedCornerShape(8.dp)).tappable(onRemoveSleep, "Remove $saved").padding(Space.s),
                                         style = Type.label,
                                         color = Palette.Accent,
                                     )
