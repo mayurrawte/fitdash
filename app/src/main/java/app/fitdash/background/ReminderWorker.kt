@@ -1,5 +1,14 @@
 package app.fitdash.background
 
+import app.fitdash.metrics.suggestedOption
+import app.fitdash.metrics.nextRoutineTime
+import app.fitdash.metrics.routineToRemind
+import app.fitdash.metrics.routineFor
+import app.fitdash.settings.parseRoutine
+import app.fitdash.settings.RoutineStore
+import app.fitdash.settings.RoutineSlot
+import app.fitdash.settings.DayJournal
+import app.fitdash.settings.JournalStore
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -55,12 +64,15 @@ import kotlin.coroutines.cancellation.CancellationException
 
 private const val WORK_NAME = "reminders"
 private const val BEDTIME_WORK = "bedtime"
+private const val ROUTINE_WORK = "routine"
 private const val CHANNEL = "reminders"
 private const val WATER_ID = 1
 private const val MOVE_ID = 2
 private const val MORNING_ID = 3
 private const val BEDTIME_ID = 4
 private const val RECAP_ID = 5
+private const val ROUTINE_ID = 6
+private const val TODAY_PAGE = 0
 private const val SLEEP_PAGE = 1
 private const val TRENDS_PAGE = 4
 private const val ACTION_ADD_WATER = "app.fitdash.ADD_WATER"
@@ -74,6 +86,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val settings = SettingsStore.get(applicationContext).flow.value
         if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) return Result.success()
         try {
+            if (settings.routineReminders) remindRoutine()
             val reader = HealthReader(applicationContext)
             if (reader.availability() != Availability.AVAILABLE) return Result.success()
             val now = ZonedDateTime.now()
@@ -127,7 +140,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     )
                     sent.edit().putLong("bedtime", now.toInstant().toEpochMilli()).apply()
                 } else if (now.isBefore(plan.remindAt) && Duration.between(now, plan.remindAt) < Duration.ofMinutes(90)) {
-                    Reminders.runAt(applicationContext, plan.remindAt)
+                    Reminders.runAt(applicationContext, BEDTIME_WORK, plan.remindAt)
                 }
             }
             val window = wakingWindow(cached?.sleep.orEmpty(), now, settings.sleepHours)
@@ -151,6 +164,28 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
             Log.w("fitdash", "Reminder check failed", e)
         }
         return Result.success()
+    }
+
+    // Needs no health data, so it runs before the Health Connect checks.
+    private suspend fun remindRoutine() {
+        val file = RoutineStore.file(applicationContext)
+        if (!file.exists()) return
+        val now = ZonedDateTime.now()
+        val today = now.toLocalDate()
+        val slots = routineFor(parseRoutine(file.readText()), today)
+        val day = JournalStore.get(applicationContext).loaded()[today]
+        val prefs = applicationContext.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+        val sent = prefs.getStringSet("routineSent", emptySet()).orEmpty().filter { it.startsWith("$today ") }.toSet()
+        val due = routineToRemind(slots, day, now.toLocalTime(), sent.map { it.removePrefix("$today ") }.toSet())
+        if (due.isNotEmpty()) {
+            val one = due.singleOrNull()
+            Reminders.notify(
+                applicationContext, ROUTINE_ID, one?.let { it.prompt ?: it.title } ?: "${due.size} things in your routine",
+                one?.let { suggestedOption(it, today)?.name ?: it.note ?: "Open fitdash to answer" } ?: due.joinToString(", ") { it.title }, page = TODAY_PAGE,
+            ) { setOnlyAlertOnce(false) } // A new item must sound even while the last one is still showing.
+            prefs.edit().putStringSet("routineSent", sent + due.map { "$today ${it.id}" }).apply()
+        }
+        Reminders.scheduleRoutine(applicationContext, slots, day)
     }
 
     // Null when the read fails, so the other reminders in the same run still go out.
@@ -196,9 +231,16 @@ object Reminders {
         work.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
-    fun runAt(context: Context, at: ZonedDateTime) {
+    // Queues a run for the next unanswered item left today; the hourly run picks up tomorrow's.
+    fun scheduleRoutine(context: Context, slots: List<RoutineSlot>, day: DayJournal?) {
+        val now = ZonedDateTime.now()
+        val next = nextRoutineTime(slots, day, now.toLocalTime()) ?: return
+        runAt(context, ROUTINE_WORK, now.toLocalDate().atTime(next).atZone(now.zone))
+    }
+
+    fun runAt(context: Context, name: String, at: ZonedDateTime) {
         val request = OneTimeWorkRequestBuilder<ReminderWorker>().setInitialDelay(Duration.between(ZonedDateTime.now(), at).plusSeconds(1)).build()
-        WorkManager.getInstance(context).enqueueUniqueWork(BEDTIME_WORK, ExistingWorkPolicy.REPLACE, request)
+        WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
     }
 
     fun notifyWater(context: Context, drunk: Double, goal: Double) {
@@ -220,6 +262,7 @@ object Reminders {
             MORNING_ID -> "morning" to "Morning summary"
             BEDTIME_ID -> "bedtime" to "Bedtime reminder"
             RECAP_ID -> "recap" to "Sunday recap"
+            ROUTINE_ID -> "routine" to "Routine"
             else -> CHANNEL to "Reminders"
         }
         manager.createNotificationChannel(NotificationChannel(channel, name, NotificationManager.IMPORTANCE_DEFAULT))

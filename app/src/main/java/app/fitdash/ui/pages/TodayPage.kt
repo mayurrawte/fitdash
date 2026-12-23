@@ -1,5 +1,6 @@
 package app.fitdash.ui.pages
 
+import app.fitdash.ui.emptyTileNote
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
@@ -162,6 +163,7 @@ fun TodayPage(
     onLooksSeen: () -> Unit = {},
     days: Map<LocalDate, DayJournal> = emptyMap(),
     onLogWater: () -> Unit = {},
+    routinePrompt: (@Composable () -> Unit)? = null,
 ) {
     val r = data.readiness
     val score = (r as? ReadinessResult.Ready)?.score
@@ -231,6 +233,7 @@ fun TodayPage(
                 }
             }
         }
+        if (data.isToday && routinePrompt != null) item(key = "routine-prompt") { routinePrompt() }
         if (timeline != null && !prefs.focus) revealItem("timeline", 1) {
             DayTimeline(timeline, { onOpen(1) }, { onOpenWorkout(workouts[it]) }, if (prefs.showHeartRate) metricOpener(MetricRef.Kind(MetricKind.HEART_RATE)) else null)
         }
@@ -373,15 +376,17 @@ fun TodayPage(
         if (prefs.focus) revealItem("scores", 4) {
             val s = data.sleep
             val tint = { t: Tint -> t.takeIf { look === BOLD } }
+            // Why a number is missing; while a read runs the card above says so.
+            val why = { label: String -> if (refreshing || prefs.phoneOnly) null else emptyTileNote(label, data.sources, data.isToday) }
             val sleep: @Composable (Modifier) -> Unit = { m ->
                 NumberTile(
                     "Sleep", NavIcons.moonSmall,
                     s?.let { listOf(it.asleep.toHours().toString() to "h", (it.asleep.toMinutes() % 60).toString() to "m") } ?: listOf("—" to ""),
-                    m, note = sleepStreak, onClick = { onOpen(1) }, description = "Sleep details", tint = tint(Tint.SKY),
+                    m, note = if (s == null) why("Sleep") else sleepStreak, onClick = { onOpen(1) }, description = "Sleep details", tint = tint(Tint.SKY),
                 )
             }
             val steps: @Composable (Modifier) -> Unit = { m ->
-                NumberTile("Steps", NavIcons.walk, listOf((a?.let { formatSteps(it.steps) } ?: "—") to ""), m, note = goalText, onClick = metricOpener(MetricRef.Kind(MetricKind.STEPS)), description = "Steps details", tint = tint(Tint.PEACH))
+                NumberTile("Steps", NavIcons.walk, listOf((a?.let { formatSteps(it.steps) } ?: "—") to ""), m, note = if (a == null) why("Steps") ?: goalText else goalText, onClick = metricOpener(MetricRef.Kind(MetricKind.STEPS)), description = "Steps details", tint = tint(Tint.PEACH))
             }
             if (look === LOOK) Row(Modifier.padding(horizontal = Space.l).fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                 NumberTile(
@@ -399,7 +404,7 @@ fun TodayPage(
             } else TileGrid(listOf(
                 sleep,
                 steps,
-                { m -> NumberTile("HRV", NavIcons.activity, listOf((h?.hrv?.roundToInt()?.toString() ?: "—") to "ms"), m, note = h?.hrv?.let { rangeNote(it, h.hrvRange, Good.HIGHER) }, onClick = metricOpener(MetricRef.Kind(MetricKind.HRV)), description = "HRV details", tint = tint(Tint.WATER)) },
+                { m -> NumberTile("HRV", NavIcons.activity, listOf((h?.hrv?.roundToInt()?.toString() ?: "—") to "ms"), m, note = h?.hrv?.let { rangeNote(it, h.hrvRange, Good.HIGHER) } ?: why("Heart rate variability").takeIf { h?.hrv == null }, onClick = metricOpener(MetricRef.Kind(MetricKind.HRV)), description = "HRV details", tint = tint(Tint.WATER)) },
                 { m -> NumberTile("Water", NavIcons.drop, listOf(formatLiters(data.waterLiters) to "L"), m, note = "of ${formatLiters(data.waterGoal)} L", onClick = onLogWater, description = "Log water", tint = tint(Tint.SAND)) },
             ))
         }

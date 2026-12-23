@@ -1,5 +1,7 @@
 package app.fitdash
 
+import app.fitdash.metrics.routineFor
+import app.fitdash.settings.RoutineStore
 import android.Manifest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
@@ -169,8 +171,15 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
     val settings by store.flow.collectAsStateWithLifecycle()
     val page by openPage.collectAsStateWithLifecycle()
     LaunchedEffect(settings.backgroundRefresh, settings.phoneOnly) { BackgroundRefresh.apply(context.applicationContext, settings.backgroundRefresh || settings.phoneOnly) }
-    val reminders = settings.waterReminders || settings.moveNudge || settings.morningAlert || settings.bedtimeReminder || settings.weekRecap
+    val reminders = settings.waterReminders || settings.moveNudge || settings.morningAlert || settings.bedtimeReminder || settings.weekRecap || settings.routineReminders
     LaunchedEffect(reminders) { Reminders.apply(context.applicationContext, reminders) }
+    // Editing or answering the routine moves its next reminder.
+    val routine by remember { RoutineStore.get(context) }.flow.collectAsStateWithLifecycle()
+    val days by remember { JournalStore.get(context) }.flow.collectAsStateWithLifecycle()
+    LaunchedEffect(routine, days, settings.routineReminders) {
+        val today = LocalDate.now()
+        if (settings.routineReminders) Reminders.scheduleRoutine(context.applicationContext, routineFor(routine, today), days[today])
+    }
     // Widgets and notifications are about today, whatever day was open last.
     LaunchedEffect(page) { if (page != null) vm.select(LocalDate.now()) }
     val state by vm.state.collectAsStateWithLifecycle()

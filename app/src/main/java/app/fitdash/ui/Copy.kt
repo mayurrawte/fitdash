@@ -101,6 +101,7 @@ private val APP_NAMES = mapOf(
     "com.garmin.android.apps.connectmobile" to "Garmin Connect",
     "com.xiaomi.wearable" to "Mi Fitness",
     "com.huawei.health" to "Huawei Health",
+    "com.huami.watch.hmwatchmanager" to "Zepp",
     "com.mc.miband1" to "Notify for Mi Band",
 )
 
@@ -130,11 +131,41 @@ fun writerNames(sources: List<SourceStatus>): List<String> =
 private fun inSentence(label: String): String =
     if (label.drop(1).none { it.isUpperCase() }) label.replaceFirstChar { it.lowercase() } else label
 
+// What each app leaves out of Health Connect, from support.google.com/googlehealth/answer/14236613 and 14506680 (Dec 2026).
+// Only apps those pages are explicit about are listed.
+private val NOT_SHARED = mapOf(
+    "Samsung Health" to setOf("Heart rate variability", "Resting heart rate", "Respiratory rate", "Skin temperature"),
+    "Garmin Connect" to setOf("Heart rate variability", "Respiratory rate", "SpO₂", "Skin temperature"),
+    "Zepp" to setOf("Heart rate variability", "Skin temperature"),
+    "Fitbit" to setOf("SpO₂"),
+)
+private val FITBIT_SHARES = setOf("Heart rate variability", "Resting heart rate", "Respiratory rate", "Skin temperature", "Heart rate")
+
+// The writers known to leave this type out; empty when Fitbit, which does share it, is one of them.
+private fun notSharing(label: String, writers: List<String>): List<String> =
+    if ("Fitbit" in writers && label in FITBIT_SHARES) emptyList() else writers.filter { label in NOT_SHARED[it].orEmpty() }
+
+private fun dontShare(apps: List<String>) = "${joinNames(apps)} ${if (apps.size == 1) "doesn't" else "don't"} share"
+
+// The few words under an empty tile on Today. Null when the type is not one fitdash asked about.
+fun emptyTileNote(label: String, sources: List<SourceStatus>, isToday: Boolean): String? {
+    val s = sources.firstOrNull { it.label == label } ?: return null
+    val left = notSharing(label, writerNames(sources))
+    return when {
+        !s.granted -> "access is off"
+        s.hasData -> if (isToday) "not synced yet" else "nothing this day"
+        left.isNotEmpty() -> "${dontShare(left)} it"
+        else -> "nothing received yet"
+    }
+}
+
 // Why a type shows nothing: either access is off, or nothing has written it. Null when it has data.
 fun missingReason(s: SourceStatus, writers: List<String>): String? = when {
     !s.granted -> "Access is off. Turn it on in Health Connect › App permissions › fitdash."
     s.hasData -> null
     writers.isEmpty() -> "No app has written this to Health Connect yet."
+    notSharing(s.label, writers).isNotEmpty() -> "${dontShare(notSharing(s.label, writers))} ${inSentence(s.label)} with Health Connect."
+    "Fitbit" in writers && s.label in FITBIT_SHARES -> "Fitbit can share this but hasn't yet. Some readings need a full night's wear; also check Health Connect › App permissions › Fitbit."
     else -> "${joinNames(writers)} ${if (writers.size == 1) "hasn't" else "haven't"} written any ${inSentence(s.label)} to Health Connect."
 }
 
@@ -152,6 +183,11 @@ fun missingRecoveryLine(sources: List<SourceStatus>): String? {
     }
     val who = joinNames(writerNames(sources)).ifEmpty { "Your watch" }
     val be = if (writerNames(sources).size > 1) "aren't" else "isn't"
+    val left = notSharing("Heart rate variability", writerNames(sources))
+    if (noHrv && left.isNotEmpty()) {
+        if (!noRhr) return "${dontShare(left)} HRV with Health Connect, so recovery uses resting heart rate and sleep."
+        if (notSharing("Resting heart rate", writerNames(sources)) == left) return "${dontShare(left)} HRV or resting heart rate with Health Connect, so recovery uses sleep only."
+    }
     return when {
         noHrv && noRhr -> "$who $be sharing HRV or resting heart rate with Health Connect, so recovery uses sleep only."
         noHrv -> "$who $be sharing HRV with Health Connect, so recovery uses resting heart rate and sleep."
@@ -586,3 +622,24 @@ private fun hrvLine(status: RangeStatus) = when (status) {
 fun insightsEmpty(taggedDays: Int): String =
     if (taggedDays < MIN_TAGGED_DAYS) "Tag $MIN_TAGGED_DAYS days to see patterns · $taggedDays so far"
     else "Keep tagging: a tag needs $MIN_TAG_DAYS days with it and $MIN_TAG_DAYS without"
+
+// Shared with an AI app from Settings; the reply is pasted back as the routine.
+const val ROUTINE_PROMPT = """I use the fitdash app. It shows a daily routine and asks me about each item when its time comes. Help me build mine.
+
+First ask me about my goals, my usual day (wake-up, meals, work, bedtime), my exercise, and any supplements I already take. Only include what I tell you, and give no medical advice. Leave medicines out: the app's reminders can come late.
+
+Then reply with one JSON code block and nothing else, in this format:
+
+{"slots":[
+ {"id":"steps","title":"Steps","auto":"steps","target":8000},
+ {"id":"breakfast","title":"Breakfast","time":"09:00","prompt":"Have you had breakfast?","note":"About 25 g protein","options":[{"name":"Oats with nuts","days":["MON","THU"]},{"name":"Eggs and toast","note":"2 eggs"}]},
+ {"id":"gym","title":"Gym","time":"18:00","days":["MON","WED","FRI"],"prompt":"Did you go to the gym?"}
+]}
+
+Rules:
+- id: unique, lowercase, no spaces.
+- time: 24-hour HH:mm. days: MON TUE WED THU FRI SAT SUN; leave out for every day.
+- auto slots tick themselves from my tracker and need a target and no time or prompt. auto is one of: steps, active (minutes), sleep (hours), water (ml), protein (g), workout.
+- prompt: a short yes-or-no question for a slot I tick by hand.
+- options: choices for a slot. An option with days is suggested on those days; the others take turns.
+- Keep it to 10 to 25 slots."""

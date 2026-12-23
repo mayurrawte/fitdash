@@ -53,6 +53,9 @@ data class Settings(
     val introSeen: Boolean = false,
     // People updating from before the three looks get a card on Today until they pick one or close it.
     val looksSeen: Boolean = false,
+    val routineReminders: Boolean = false,
+    // Ask AI shares the last 7 days unless this is on.
+    val aiFullHistory: Boolean = false,
 )
 
 class SettingsStore(context: Context) {
@@ -96,6 +99,8 @@ class SettingsStore(context: Context) {
         focus = prefs.getBoolean("focus", true),
         introSeen = prefs.getBoolean("introSeen", false),
         looksSeen = prefs.getBoolean("looksSeen", false),
+        routineReminders = prefs.getBoolean("routineReminders", false),
+        aiFullHistory = prefs.getBoolean("aiFullHistory", false),
     )
 
     fun update(change: (Settings) -> Settings) {
@@ -115,7 +120,8 @@ class SettingsStore(context: Context) {
             .putInt("proteinGoalG", s.proteinGoalG).putInt("kcalGoal", s.kcalGoal).putInt("bedtimeMinutes", s.bedtimeTarget?.let { it.hour * 60 + it.minute } ?: -1)
             .putBoolean("morningAlert", s.morningAlert).putLong("weekReviewSeen", s.weekReviewSeen?.toEpochDay() ?: 0L)
             .putBoolean("phoneOnly", s.phoneOnly).putBoolean("focus", s.focus).putBoolean("introSeen", s.introSeen)
-            .putBoolean("looksSeen", s.looksSeen).apply()
+            .putBoolean("looksSeen", s.looksSeen)
+            .putBoolean("routineReminders", s.routineReminders).putBoolean("aiFullHistory", s.aiFullHistory).apply()
         _flow.value = s
     }
 

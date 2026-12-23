@@ -1,5 +1,13 @@
 # WIP — handoff
 
+## 23 Dec 2026: 0.13 work on `next-0.13`, not pushed, version not bumped
+
+- Routine carried over from the `routine` branch (8080cff, now superseded): Settings › Routine to create, paste, import or edit; prompt card on Today; Routine tab on Log. Reminders run at each item's time through a one-time job (`Reminders.scheduleRoutine`), and an unanswered item no longer blocks later ones. The AI prompt asks to leave medicines out, since WorkManager can run late.
+- #6: `NOT_SHARED` in Copy.kt names what Samsung Health, Garmin Connect, Zepp and Fitbit leave out, from Google's help pages 14236613 and 14506680. Mi Fitness and Huawei had no source, so they keep the neutral wording. Empty Focus tiles say why.
+- Ask AI shares 7 days unless "Ask AI shares full history" is on.
+
+Checked on an emulator. Not on the Pixel, which still has a real routine.json from November. Next: try it there, then changelog 18, bump and release.
+
 ## 23 Dec 2026: v0.12.1 (code 17) released from `ui-polish`
 
 Commits e81fa02 (UI review) and 52ab4ac (sleep log says Saved only once Health Connect has the night). Then:

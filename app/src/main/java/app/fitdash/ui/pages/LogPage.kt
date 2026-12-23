@@ -1,5 +1,11 @@
 package app.fitdash.ui.pages
 
+import app.fitdash.metrics.suggestedOption
+import app.fitdash.metrics.routineProgress
+import app.fitdash.metrics.routineFor
+import app.fitdash.metrics.routineDone
+import app.fitdash.metrics.ROUTINE_SKIPPED
+import app.fitdash.settings.RoutineSlot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
@@ -94,12 +100,19 @@ import app.fitdash.ui.theme.Space
 import app.fitdash.ui.theme.Tint
 import app.fitdash.ui.theme.Type
 import kotlinx.coroutines.delay
+import kotlin.math.roundToLong
+import app.fitdash.ui.formatSteps
 import kotlin.math.roundToInt
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
 private const val UNDO_MILLIS = 3000L
+
+private val routineIcon = mapOf(
+    "steps" to NavIcons.walk, "active" to NavIcons.flame, "sleep" to NavIcons.moonSmall,
+    "water" to NavIcons.drop, "protein" to NavIcons.bolt, "workout" to NavIcons.strength,
+)
 
 private val tagIcon = mapOf(
     Tag.LATE_CAFFEINE to NavIcons.cup, Tag.ALCOHOL to NavIcons.wine, Tag.LATE_MEAL to NavIcons.meal,
@@ -123,10 +136,15 @@ fun LogPage(
     savedNight: Pair<Instant, Instant>? = null,
     segment: Int = 0,
     onSegment: (Int) -> Unit = {},
+    routine: List<RoutineSlot> = emptyList(),
 ) {
     val prefs = LocalPrefs.current
     val haptic = LocalHapticFeedback.current
-    val segments = listOf("Water", "Sleep", "Food", "Body", "Tags")
+    // Last, so the others keep their place when there is no routine.
+    val segments = listOf("Water", "Sleep", "Food", "Body", "Tags") + listOfNotNull("Routine".takeIf { routine.isNotEmpty() })
+    val segment = segment.coerceAtMost(segments.lastIndex)
+    val slots = routineFor(routine, data.date)
+    var choosing by remember { mutableStateOf<RoutineSlot?>(null) }
     // Protein and caffeine are written to Health Connect, which the Play build does not ask to do.
     val kinds = if (BuildConfig.FLAVOR == "play") emptyList() else NutrientKind.entries
     val pillBorder = Palette.Accent.copy(alpha = 0.45f)
@@ -159,7 +177,46 @@ fun LogPage(
     Box(Modifier.fillMaxSize()) {
         PageColumn(chrome, accent = Palette.Rem) {
             item(key = "segments") { SegmentedControl(segments, segment, onSegment) }
-            if (segments[segment] == "Water") {
+            if (segments[segment] == "Routine") {
+                val done = slots.count { routineDone(it, data, day) }
+                if (slots.isEmpty()) item(key = "routine-none") { Text("Nothing in your routine for this day", Modifier.padding(horizontal = Space.xl), style = Type.body, color = Palette.Muted) }
+                else revealItem("routine", 0) {
+                    HeroCard(null, "Routine", tint = Tint.SAND) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            MiniRing("routine", done.toFloat() / slots.size, Palette.Text, diameter = 72.dp, stroke = 7.dp)
+                            Column(Modifier.padding(start = Space.l)) {
+                                NumberWithUnits(listOf(done.toString() to "of ${slots.size}"), style = Type.hero)
+                                Text(if (data.isToday) "Done today" else "Done on ${formatDate(data.date)}", style = Type.body, color = Palette.Muted)
+                            }
+                        }
+                    }
+                }
+                if (data.isToday) item(key = "routine-prompt") { RoutinePrompt(routine, data.date, journal) }
+                if (slots.isNotEmpty()) item(key = "routine-slots") {
+                    RowGroup {
+                        slots.forEachIndexed { i, slot ->
+                            val progress = routineProgress(slot, data, day)
+                            val detail = when {
+                                progress != null && slot.auto == "sleep" -> "${formatHoursShort(progress)} of ${formatHoursShort(slot.target ?: 1.0)}"
+                                progress != null -> "${formatSteps(progress.roundToLong())} of ${formatSteps((slot.target ?: 1.0).roundToLong())}"
+                                day?.routine?.get(slot.id) == ROUTINE_SKIPPED -> "Not today"
+                                else -> day?.routine?.get(slot.id)?.takeIf { it.isNotEmpty() } ?: suggestedOption(slot, data.date)?.name ?: slot.note
+                            }
+                            ListRow(
+                                routineIcon[slot.auto] ?: if (slot.options.isEmpty()) NavIcons.clock else NavIcons.meal,
+                                slot.title, listOfNotNull(slot.time?.let { formatTime(LocalTime.parse(it), prefs.clock24) }, detail).joinToString(" · ").takeIf { it.isNotEmpty() },
+                                onClick = when {
+                                    progress != null -> null
+                                    slot.options.isNotEmpty() -> ({ choosing = slot })
+                                    else -> ({ journal.setRoutine(data.date, slot.id, if (slot.id in day?.routine.orEmpty()) null else "") })
+                                },
+                                trailing = if (routineDone(slot, data, day)) ({ Icon(NavIcons.check, "Done", Modifier.size(20.dp), tint = Palette.Accent) }) else null,
+                                divider = i > 0,
+                            )
+                        }
+                    }
+                }
+            } else if (segments[segment] == "Water") {
                 revealItem("water", 0) {
                     HeroCard(null, "Water", tint = Tint.WATER) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -440,6 +497,7 @@ fun LogPage(
             }
         }
     }
+    choosing?.let { RoutineChoices(it, data.date, journal) { choosing = null } }
     picking?.let { isBed ->
         TimeDialog(if (isBed) "WENT TO BED" else "WOKE UP", if (isBed) bed else wake, prefs.clock24, onDismiss = { picking = null }) { t ->
             if (isBed) bed = t else wake = t
@@ -474,7 +532,7 @@ fun LogPage(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(title: String, current: LocalTime, clock24: Boolean, onDismiss: () -> Unit, onSave: (LocalTime) -> Unit) {
+internal fun TimeDialog(title: String, current: LocalTime, clock24: Boolean, onDismiss: () -> Unit, onSave: (LocalTime) -> Unit) {
     val state = rememberTimePickerState(current.hour, current.minute, clock24)
     AlertDialog(
         onDismissRequest = onDismiss,

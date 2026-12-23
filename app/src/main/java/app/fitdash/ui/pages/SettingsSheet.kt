@@ -1,5 +1,10 @@
 package app.fitdash.ui.pages
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import android.content.ClipboardManager
+import app.fitdash.ui.ROUTINE_PROMPT
+import app.fitdash.settings.RoutineStore
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -129,6 +134,18 @@ fun SettingsSheet(
     var showHeight by remember { mutableStateOf(false) }
     var showName by remember { mutableStateOf(false) }
     var showBedtime by remember { mutableStateOf(false) }
+    val routineStore = remember { RoutineStore.get(context) }
+    val routine by routineStore.flow.collectAsState()
+    var showRoutineEditor by remember { mutableStateOf(false) }
+    val importRoutine = { text: String? ->
+        val ok = text != null && routineStore.import(text)
+        Toast.makeText(context, if (ok) "Routine saved: ${routineStore.flow.value.size} items" else "That wasn't a routine. Ask the AI for the JSON again.", Toast.LENGTH_LONG).show()
+    }
+    val pickRoutine = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { picked ->
+        if (picked != null) scope.launch {
+            importRoutine(withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(picked)?.use { it.readBytes().decodeToString() } }.getOrNull() })
+        }
+    }
     val heightCm = heightMeters?.let { (it * 100).roundToInt() } ?: settings.heightCm
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -196,6 +213,28 @@ fun SettingsSheet(
                     GenderRow(settings.gender) { g -> store.update { s -> s.copy(gender = g) } }
                 }
             }
+            item { Label("ROUTINE") }
+            item {
+                RowGroup {
+                    ListRow(
+                        NavIcons.sparkle, "Create with AI", "Shares a prompt with any AI app. It asks about your day and writes your routine",
+                        onClick = {
+                            // The Play build cannot log protein.
+                            val prompt = if (BuildConfig.FLAVOR == "play") ROUTINE_PROMPT.replace("protein (g), ", "") else ROUTINE_PROMPT
+                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, prompt), "Create my routine"))
+                        },
+                    )
+                    ListRow(
+                        NavIcons.check, "Paste routine", if (routine.isEmpty()) "Copy the AI's reply, then tap here" else "Copy the AI's reply, then tap here. Replaces your ${routine.size} items",
+                        onClick = { importRoutine(context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()) }, divider = true,
+                    )
+                    ListRow(
+                        NavIcons.calendar, "Import file", null,
+                        onClick = { pickRoutine.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, divider = true,
+                    )
+                    ListRow(NavIcons.menu, "Edit items", if (routine.isEmpty()) "Add your first item by hand" else "Add, change or remove one item", onClick = { showRoutineEditor = true }, divider = true)
+                }
+            }
             item { Label("UNITS") }
             item { SegmentedControl(listOf("km", "miles"), if (settings.miles) 1 else 0, { i -> store.update { it.copy(miles = i == 1) } }) }
             item { SegmentedControl(listOf("kg", "lb"), if (settings.weightLb) 1 else 0, { i -> store.update { it.copy(weightLb = i == 1) } }) }
@@ -220,6 +259,12 @@ fun SettingsSheet(
                     store.update { it.copy(bedtimeReminder = v) }
                     if (v && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }, "Half an hour before you need to be asleep to meet your sleep goal")
+            }
+            if (routine.isNotEmpty()) item {
+                ToggleRow("Routine", settings.routineReminders, { v ->
+                    store.update { it.copy(routineReminders = v) }
+                    if (v && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }, "When an item's time comes. Android can deliver it late")
             }
             if (background != BackgroundAccess.UNSUPPORTED) {
                 item {
@@ -252,6 +297,7 @@ fun SettingsSheet(
             item { ToggleRow("Haptics", settings.haptics, { v -> store.update { it.copy(haptics = v) } }, "A light tick on taps") }
             item { ToggleRow("Reduce motion", settings.reduceMotion, { v -> store.update { it.copy(reduceMotion = v) } }, "No draw-in or count-up animations, still orb") }
             item { Label("DATA") }
+            item { ToggleRow("Ask AI shares full history", settings.aiFullHistory, { v -> store.update { it.copy(aiFullHistory = v) } }, "Off shares only the last 7 days") }
             item {
                 ToggleRow(
                     "Phone only mode", settings.phoneOnly, onPhoneOnly,
@@ -343,6 +389,7 @@ fun SettingsSheet(
         }
     }
     if (showInfo) InfoSheet(sources, onDismiss = { showInfo = false })
+    if (showRoutineEditor) RoutineEditor(routineStore) { showRoutineEditor = false }
     if (showPremium) PaywallSheet(onDismiss = { showPremium = false })
     if (showName) {
         NameDialog(settings.name, onDismiss = { showName = false }) { name ->

@@ -1,5 +1,6 @@
 package app.fitdash.settings
 
+import kotlinx.coroutines.CompletableDeferred
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +37,10 @@ data class DayJournal(
     val food: List<FoodEntry> = emptyList(),
     val waistCm: Int? = null,
     val chestCm: Int? = null,
+    // Routine slot id to the option picked, or "" for a slot without options.
+    val routine: Map<String, String> = emptyMap(),
 ) {
-    fun isEmpty() = tags.isEmpty() && protein.isEmpty() && caffeine.isEmpty() && food.isEmpty() && waistCm == null && chestCm == null
+    fun isEmpty() = tags.isEmpty() && protein.isEmpty() && caffeine.isEmpty() && food.isEmpty() && waistCm == null && chestCm == null && routine.isEmpty()
 
     fun entries(kind: NutrientKind) = if (kind == NutrientKind.PROTEIN) protein else caffeine
 
@@ -53,6 +56,13 @@ class JournalStore(
     private val lock = Any()
     private var loaded = false
     private val pending = mutableListOf<(Map<LocalDate, DayJournal>) -> Map<LocalDate, DayJournal>>()
+    private val ready = CompletableDeferred<Unit>()
+
+    // For the reminder worker, which may ask before the file has been read.
+    suspend fun loaded(): Map<LocalDate, DayJournal> {
+        ready.await()
+        return flow.value
+    }
 
     init {
         scope.launch {
@@ -73,7 +83,9 @@ class JournalStore(
                         var j = DayJournal(tags = (0 until tags.length()).mapNotNull { i -> runCatching { Tag.valueOf(tags.getString(i)) }.getOrNull() }.toSet())
                         for (kind in NutrientKind.entries) j = j.withEntries(kind, entries(day.optJSONArray(kind.name.lowercase()) ?: JSONArray()))
                         val food = day.optJSONArray("food") ?: JSONArray()
+                        val routine = day.optJSONObject("routine") ?: JSONObject()
                         j = j.copy(
+                            routine = routine.keys().asSequence().associateWith { routine.getString(it) },
                             food = (0 until food.length()).map { i ->
                                 val f = food.getJSONObject(i)
                                 FoodEntry(Instant.parse(f.getString("at")), f.getString("name"), f.getInt("kcal"), Meal.valueOf(f.getString("meal")))
@@ -94,6 +106,7 @@ class JournalStore(
                 pending.clear()
                 loaded = true
             }
+            ready.complete(Unit)
         }
     }
 
@@ -113,6 +126,10 @@ class JournalStore(
 
     // By entry, not time: foods added to a past day all share their meal's hour.
     fun removeFood(date: LocalDate, entry: FoodEntry) = update(date) { d -> d.copy(food = d.food - entry) }
+
+    fun setRoutine(date: LocalDate, id: String, pick: String?) = update(date) { d ->
+        d.copy(routine = if (pick == null) d.routine - id else d.routine + (id to pick))
+    }
 
     fun setBody(date: LocalDate, waistCm: Int?, chestCm: Int?) = update(date) { d -> d.copy(waistCm = waistCm, chestCm = chestCm) }
 
@@ -137,6 +154,7 @@ class JournalStore(
                 val json = JSONObject().put("tags", JSONArray(j.tags.map { it.name }))
                 for (kind in NutrientKind.entries) json.put(kind.name.lowercase(), entries(j.entries(kind)))
                 json.put("food", JSONArray(j.food.map { JSONObject().put("at", it.at.toString()).put("name", it.name).put("kcal", it.kcal).put("meal", it.meal.name) }))
+                json.put("routine", JSONObject(j.routine))
                 j.waistCm?.let { json.put("waist", it) }
                 j.chestCm?.let { json.put("chest", it) }
                 root.put(d.toString(), json)

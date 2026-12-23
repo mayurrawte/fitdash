@@ -147,7 +147,7 @@ class TodayViewModel(
     val savedNight: StateFlow<Pair<Instant, Instant>?> = _savedNight
 
     init {
-        viewModelScope.launch { settings.map { it.goals() }.distinctUntilChanged().drop(1).collect { rebuild() } }
+        viewModelScope.launch { settings.map { it.goals() to it.aiFullHistory }.distinctUntilChanged().drop(1).collect { rebuild() } }
         journal?.let { j -> viewModelScope.launch { j.flow.drop(1).collect { rebuild() } } }
     }
 
@@ -177,7 +177,7 @@ class TodayViewModel(
         val today = now.toLocalDate()
         val snapshot = if (water == 0.0) read else read.copy(waterDaily = read.waterDaily + (today to (read.waterDaily[today] ?: 0.0) + water))
         val data = buildToday(snapshot, now, date, goals, augmented = true, journal = journal?.flow?.value.orEmpty())
-        return data to aiSummary(snapshot, data, now)
+        return data to aiSummary(snapshot, data, now, days = if (settings.value.aiFullHistory) data.trend.size else 7)
     }
 
     val permissions: Set<String> get() = source.allPermissions

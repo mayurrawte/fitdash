@@ -215,6 +215,16 @@ class TodayViewModelTest {
         assertEquals(5000, (vm.state.value as TodayUiState.Ready).data.goals.steps)
     }
 
+    @Test fun `Ask AI shares seven days until full history is turned on`() {
+        val settings = MutableStateFlow(Settings())
+        val vm = TodayViewModel(FakeSource(), { now }, settings, Dispatchers.Main).also { it.load() }
+        assertTrue((vm.state.value as TodayUiState.Ready).aiText.contains("Last 7 days"))
+        settings.value = Settings(aiFullHistory = true)
+        val ready = vm.state.value as TodayUiState.Ready
+        assertTrue(ready.data.trend.size > 7)
+        assertTrue(ready.aiText.contains("Last ${ready.data.trend.size} days"))
+    }
+
     @Test fun `selecting a date keeps the error flag from a failed refresh`() {
         val source = FakeSource()
         val vm = load(source)

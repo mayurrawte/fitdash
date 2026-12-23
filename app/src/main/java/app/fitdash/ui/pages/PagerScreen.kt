@@ -1,5 +1,6 @@
 package app.fitdash.ui.pages
 
+import app.fitdash.settings.RoutineStore
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -128,6 +129,7 @@ fun PagerScreen(
     val settings by store.flow.collectAsState()
     val journal = remember { JournalStore.get(context) }
     val days by journal.flow.collectAsState()
+    val routine by remember { RoutineStore.get(context) }.flow.collectAsState()
     val today = if (data.isToday) data.date else LocalDate.now()
 
     LaunchedEffect(openPage) {
@@ -192,10 +194,11 @@ fun PagerScreen(
                             onLooksSeen = { store.update { it.copy(looksSeen = true) } },
                             days = days,
                             onLogWater = { logSegment = 0; goTo(3) },
+                            routinePrompt = if (routine.isEmpty()) null else ({ RoutinePrompt(routine, data.date, journal) }),
                         )
                         1 -> SleepPage(data, chrome)
                         2 -> ActivityPage(data, chrome, settings.miles, { workout = it }, { showMuscles = true })
-                        3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep, savedNight, logSegment, { logSegment = it })
+                        3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep, savedNight, logSegment, { logSegment = it }, routine)
                         else -> TrendsPage(data, chrome, days)
                     }
                 }

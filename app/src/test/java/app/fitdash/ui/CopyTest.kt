@@ -163,7 +163,7 @@ class IssueUrlTest {
         val sources = listOf(src("Sleep"), src("Heart rate variability", data = false), src("Weight", granted = false, data = false))
         val writers = writerNames(sources)
         assertEquals(listOf("Fitbit"), writers)
-        assertEquals("Fitbit hasn't written any heart rate variability to Health Connect.", missingReason(sources[1], writers))
+        assertTrue(missingReason(sources[1], writers)!!.startsWith("Fitbit can share this but hasn't yet."))
         assertTrue(missingReason(sources[2], writers)!!.startsWith("Access is off"))
         assertNull(missingReason(sources[0], writers))
         assertEquals("No app has written this to Health Connect yet.", missingReason(sources[1], emptyList()))
@@ -191,10 +191,30 @@ class IssueUrlTest {
         )
     }
 
+    @Test fun `a watch that never shares a type is named, unless another app does share it`() {
+        val samsung = setOf("com.sec.android.app.shealth")
+        val hrv = src("Heart rate variability", data = false); val rhr = src("Resting heart rate", data = false)
+        val sources = listOf(src("Sleep", apps = samsung), hrv, rhr)
+        assertEquals("Samsung Health doesn't share heart rate variability with Health Connect.", missingReason(hrv, writerNames(sources)))
+        assertEquals("Samsung Health doesn't share it", emptyTileNote("Heart rate variability", sources, true))
+        assertEquals("Samsung Health doesn't share HRV or resting heart rate with Health Connect, so recovery uses sleep only.", missingRecoveryLine(sources))
+        val both = sources + src("Steps")
+        assertEquals("nothing received yet", emptyTileNote("Heart rate variability", both, true))
+        assertEquals("Google Fit hasn't written any heart rate variability to Health Connect.", missingReason(hrv, listOf("Google Fit")))
+    }
+
+    @Test fun `an empty tile says whether to wait, look elsewhere or allow access`() {
+        val sources = listOf(src("Sleep"), src("Steps", granted = false, data = false))
+        assertEquals("not synced yet", emptyTileNote("Sleep", sources, true))
+        assertEquals("nothing this day", emptyTileNote("Sleep", sources, false))
+        assertEquals("access is off", emptyTileNote("Steps", sources, true))
+        assertNull(emptyTileNote("Weight", sources, true))
+    }
+
     @Test fun `the system and fitdash itself are not named as writers`() {
         val sources = listOf(src("Sleep"), src("Hydration", apps = setOf("app.fitdash", "android")), src("SpO₂", data = false))
         assertEquals(listOf("Fitbit"), writerNames(sources))
-        assertEquals("Fitbit hasn't written any SpO₂ to Health Connect.", missingReason(sources[2], writerNames(sources)))
+        assertEquals("Fitbit doesn't share SpO₂ with Health Connect.", missingReason(sources[2], writerNames(sources)))
     }
 
     @Test fun `fitness words`() {
