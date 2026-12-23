@@ -22,14 +22,15 @@ fun HealthSnapshot.mergedWith(fresh: HealthSnapshot, cutoff: Instant, now: Zoned
     }
     val sourceByLabel = sources.associateBy { it.label }
     return fresh.copy(
-        sleep = keep(sleep) { it.end } + fresh.sleep.filter { !it.end.isBefore(cutoff) },
+        // By start, as Health Connect reads them: split by end, a night that began before the cutoff is in neither half.
+        sleep = keep(sleep) { it.start } + fresh.sleep.filter { !it.start.isBefore(cutoff) },
         hrv = samples(hrv, fresh.hrv),
         restingHr = samples(restingHr, fresh.restingHr),
         heartRate = samples(heartRate, fresh.heartRate),
         spo2 = samples(spo2, fresh.spo2),
         respiratoryRate = samples(respiratoryRate, fresh.respiratoryRate),
         skinTempDelta = samples(skinTempDelta, fresh.skinTempDelta),
-        workouts = keep(workouts) { it.end } + fresh.workouts.filter { !it.end.isBefore(cutoff) },
+        workouts = keep(workouts) { it.start } + fresh.workouts.filter { !it.start.isBefore(cutoff) },
         generic = mergedGeneric,
         sources = fresh.sources.map { s ->
             val old = sourceByLabel[s.label]

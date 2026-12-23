@@ -35,7 +35,7 @@ class MergeTest {
         assertEquals(listOf(2.0), merged.hrv.map { it.value })
     }
 
-    @Test fun `sessions are kept by their end and aggregates are replaced`() {
+    @Test fun `sessions from the overlap come from the fresh read and aggregates are replaced`() {
         val oldNight = night(TODAY.minusDays(4), 7.0)
         val overlap = night(TODAY.minusDays(1), 6.0)
         val old = HealthSnapshot(
@@ -53,6 +53,13 @@ class MergeTest {
         assertEquals(listOf(oldNight, freshNight), merged.sleep)
         assertEquals(listOf(200L), merged.hourlySteps.map { it.steps })
         assertEquals(2, merged.workouts.size)
+    }
+
+    @Test fun `a night that began before the cutoff survives the refresh`() {
+        // Health Connect returns records by start time, so the fresh read does not have it either.
+        val straddling = SleepSession(cutoff.minusSeconds(3600), cutoff.plusSeconds(7 * 3600), emptyList())
+        assertEquals(listOf(straddling), HealthSnapshot(sleep = listOf(straddling)).mergedWith(HealthSnapshot(), cutoff, now).sleep)
+        assertEquals(listOf(straddling), HealthSnapshot(sleep = listOf(straddling)).mergedWith(HealthSnapshot(sleep = listOf(straddling)), cutoff, now).sleep)
     }
 
     @Test fun `generic series merge per label and sources keep hasData`() {
