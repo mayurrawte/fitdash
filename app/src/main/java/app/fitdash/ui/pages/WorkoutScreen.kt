@@ -1,5 +1,14 @@
 package app.fitdash.ui.pages
 
+import app.fitdash.background.RestService
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.Manifest
 import app.fitdash.ui.findExercises
 import app.fitdash.ui.components.StripCard
 import app.fitdash.metrics.EXERCISES
@@ -191,7 +200,10 @@ private fun Choose(store: WorkoutStore, onGuide: () -> Unit, onClose: () -> Unit
             )
             Text(NOT_MEDICAL, Modifier.padding(horizontal = Space.xl), style = Type.tiny, color = Palette.Faint)
         }
+        val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
         MainButton("Start workout", {
+            // For the alert when a rest ends with the screen off.
+            if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             // Health Connect keeps milliseconds, and the start is what ties its copy to ours.
             store.setActive(ActiveWorkout(Instant.now().truncatedTo(ChronoUnit.MILLIS), plan.id, plan.name, place, list))
         }, Modifier.padding(horizontal = Space.l, vertical = Space.s))
@@ -314,7 +326,10 @@ private fun Live(a: ActiveWorkout, store: WorkoutStore, onGuide: () -> Unit, onC
     val haptic = LocalHapticFeedback.current
     val haptics = LocalPrefs.current.haptics
     val tone = remember { runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 80) }.getOrNull() }
-    val beep = {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val beep = beep@{
+        // Out of sight, RestService alerts instead.
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@beep
         tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 250)
         if (haptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
@@ -324,6 +339,18 @@ private fun Live(a: ActiveWorkout, store: WorkoutStore, onGuide: () -> Unit, onC
         onDispose { view.keepScreenOn = false; tone?.release() }
     }
     LaunchedEffect(Unit) { while (true) { now = Instant.now(); delay(250) } }
+    val context = LocalContext.current
+    LifecycleResumeEffect(Unit) {
+        RestService.stop(context)
+        onPauseOrDispose {
+            val live = store.active.value
+            val until = live?.restUntil
+            if (until != null && until.isAfter(Instant.now())) {
+                val next = exercise(live.exercises[live.index])!!
+                RestService.start(context, until, "Next: ${next.name.lowercase()}, set ${live.sets.count { it.exercise == next.id } + 1}")
+            }
+        }
+    }
 
     key(e.id) {
         // A set already done today is a better guide than last time.

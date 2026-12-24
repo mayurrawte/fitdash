@@ -65,8 +65,14 @@ class TrainingTest {
         }
     }
 
-    @Test fun gymPlansMoveAtLiftingPaceWithTheWorkOnTheHardPart() {
-        for (id in PLANS.filter { it.place == Place.GYM }.flatMap { it.exercises }) assertTrue(id, exercise(id)!!.figure.tempo.out.isNotEmpty())
+    @Test fun figuresMoveAtLiftingPaceWithTheWorkOnTheHardPart() {
+        for (e in EXERCISES) {
+            val t = e.figure.tempo
+            val loop = t.outMs + t.pauseMs + t.backMs + 400L
+            val beats = (0L until loop step 50).map { beat(t, it) }
+            assertTrue(e.id, beats.all { it.cue.isNotEmpty() && it.at in 0f..1f && it.effort in 0f..1f })
+            assertTrue(e.id, beats.maxOf { it.at } > 0.98f && beats.maxOf { it.effort } > 0.98f)
+        }
         val squat = exercise("goblet_squat")!!.figure.tempo
         assertEquals(Beat(0f, "Lower slowly", 0f, false), beat(squat, 0))
         assertEquals("Pause", beat(squat, 2300).cue)
