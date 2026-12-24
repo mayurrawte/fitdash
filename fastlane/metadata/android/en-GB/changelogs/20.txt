@@ -1,0 +1,1 @@
+Easier to find: Workouts and the Exercise guide are now in the menu, and Today shows the Exercise guide on days without a workout.

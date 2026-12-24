@@ -67,6 +67,7 @@ import app.fitdash.BuildConfig
 import app.fitdash.billing.Premium
 import app.fitdash.health.HealthSnapshot
 import app.fitdash.health.SourceStatus
+import app.fitdash.metrics.EXERCISES
 import app.fitdash.metrics.Gender
 import app.fitdash.metrics.TodayData
 import app.fitdash.metrics.genderLabel
@@ -121,6 +122,8 @@ fun SettingsSheet(
     onAskHistory: () -> Unit = {},
     background: BackgroundAccess = BackgroundAccess.UNSUPPORTED,
     onAskBackground: () -> Unit = {},
+    onWorkouts: () -> Unit = {},
+    onGuide: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val settings by store.flow.collectAsState()
@@ -163,6 +166,12 @@ fun SettingsSheet(
                         if (onSale) "Morning brief and patterns" else "Coming soon: a morning brief and patterns",
                         onClick = if (onSale) { { showPremium = true } } else null,
                     )
+                }
+            }
+            item {
+                RowGroup {
+                    ListRow(NavIcons.strength, "Workouts", "Gym or home, five exercises", onClick = onWorkouts, divider = true)
+                    ListRow(NavIcons.strength, "Exercise guide", "How to do ${EXERCISES.size} exercises", onClick = onGuide)
                 }
             }
             item {

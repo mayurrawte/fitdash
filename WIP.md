@@ -1,5 +1,11 @@
 # WIP — handoff
 
+## 24 Dec 2026: v0.14.1 (code 20), Exercise guide shortcut, branch `guide-shortcut`
+
+Mayur could not find the exercise help. Now: Menu has Workouts and Exercise guide rows, and Today shows the Exercise guide strip on days when no workout is offered (after training, rest days). `ExerciseGuide` and `GuideCard` in `WorkoutScreen.kt` are public so `PagerScreen` can open the guide without the Workout screen.
+
+Checked on an emulator with demo data (menu rows, guide from the menu, Today strip after a finished workout). Not on a phone. Local only: not pushed, not tagged, not uploaded. Release after 0.14.0 is live and `main` is fast-forwarded to `workout`.
+
 ## 24 Dec 2026: v0.14.0 (code 19), workouts, exercise guide and rest alert
 
 Gym or home, five exercises (legs, push, pull, hips and back, core), swaps, moving figures with steps, set and rest timer, next target from last time, muscle map, routine tick, saved to Health Connect as strength training. 54 exercises in `metrics/Exercises.kt`; plans and progression in `metrics/Training.kt`; `settings/WorkoutStore.kt` keeps `workouts.json`, including a workout under way. Figures and steps are our own: free-exercise-db's images are not public domain.

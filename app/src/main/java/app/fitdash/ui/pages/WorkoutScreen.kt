@@ -126,7 +126,7 @@ fun WorkoutScreen(store: WorkoutStore, onFinished: (LoggedWorkout, Place) -> Uni
             }
         }
         // Drawn over a workout under way, so its timers keep running.
-        if (guide) Guide(active?.place) { guide = false }
+        if (guide) ExerciseGuide(active?.place) { guide = false }
     }
 }
 
@@ -186,14 +186,7 @@ private fun Choose(store: WorkoutStore, onGuide: () -> Unit, onClose: () -> Unit
             Row(Modifier.padding(horizontal = Space.l)) {
                 Pill(if (other) "Back to ${next.name}" else "Do ${PLANS.first { it.place == place && it.id != next.id }.name} instead", Palette.Text, Palette.Divider, { other = !other }, Modifier.weight(1f))
             }
-            StripCard(onGuide, "Exercise guide") {
-                Icon(NavIcons.strength, null, Modifier.size(22.dp), tint = Palette.Accent)
-                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                    Text("Exercise guide", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = Palette.Text)
-                    Text("How to do ${EXERCISES.size} exercises, from bench press to plank", style = Type.secondary, color = Palette.Muted)
-                }
-                Icon(NavIcons.chevronRight, null, Modifier.size(16.dp), tint = Palette.Faint)
-            }
+            GuideCard(onGuide)
             Text(
                 "Tap an exercise to see how to do it. Two or three days a week is plenty, with a day off in between. Walk or march on the spot for five minutes first.",
                 Modifier.padding(horizontal = Space.xl), style = Type.small, color = Palette.Muted,
@@ -248,9 +241,21 @@ private fun Steps(e: Exercise) {
     Text(e.tip, Modifier.padding(top = Space.m), style = Type.body, color = Palette.Muted)
 }
 
+@Composable
+fun GuideCard(onGuide: () -> Unit) {
+    StripCard(onGuide, "Exercise guide") {
+        Icon(NavIcons.strength, null, Modifier.size(22.dp), tint = Palette.Accent)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            Text("Exercise guide", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = Palette.Text)
+            Text("How to do ${EXERCISES.size} exercises, from bench press to plank", style = Type.secondary, color = Palette.Muted)
+        }
+        Icon(NavIcons.chevronRight, null, Modifier.size(16.dp), tint = Palette.Faint)
+    }
+}
+
 // Every exercise, for looking up a lift or a machine you have come across.
 @Composable
-private fun Guide(at: Place?, onClose: () -> Unit) {
+fun ExerciseGuide(at: Place?, onClose: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(if (at == null) 0 else at.ordinal + 1) }
     var showing by remember { mutableStateOf<Exercise?>(null) }

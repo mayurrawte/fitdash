@@ -156,6 +156,7 @@ fun PagerScreen(
     val workoutLog by training.log.collectAsState()
     val activeWorkout by training.active.collectAsState()
     var showTraining by rememberSaveable { mutableStateOf(false) }
+    var showGuide by rememberSaveable { mutableStateOf(false) }
     val startCard = @Composable {
         val a = activeWorkout
         val plan = nextPlan(PLANS.firstOrNull { it.id == workoutLog.maxByOrNull { w -> w.start }?.plan }?.place ?: Place.GYM, workoutLog)
@@ -210,7 +211,7 @@ fun PagerScreen(
             isRefreshing = state.refreshing && pulled,
             onRefresh = { pulled = true; onRefresh() },
             // The workout covers everything, so a screen reader should not reach what is behind it.
-            modifier = Modifier.fillMaxSize().background(Palette.Background).then(if (showTraining) Modifier.clearAndSetSemantics {} else Modifier),
+            modifier = Modifier.fillMaxSize().background(Palette.Background).then(if (showTraining || showGuide) Modifier.clearAndSetSemantics {} else Modifier),
             state = refreshState,
             // Sits under the status bar and the top bar instead of over the date.
             indicator = {
@@ -233,7 +234,7 @@ fun PagerScreen(
                             onLooksSeen = { store.update { it.copy(looksSeen = true) } },
                             days = days,
                             onLogWater = { logSegment = 0; goTo(3) },
-                            workoutCard = startCard.takeIf { activeWorkout != null || offerWorkout(routine, data.date, trainedOn) },
+                            workoutCard = startCard.takeIf { activeWorkout != null || offerWorkout(routine, data.date, trainedOn) } ?: { GuideCard { showGuide = true } },
                             routinePrompt = if (routine.isEmpty()) null else ({ RoutinePrompt(routine, data.date, journal) }),
                         )
                         1 -> SleepPage(data, chrome)
@@ -261,7 +262,7 @@ fun PagerScreen(
             )
         }
         if (sharing) ShareRender(data, onDone = { sharing = false })
-        if (showSettings) SettingsSheet(store, data, rawSnapshot.collectAsState().value, data.sources, data.heightMeters, onSetHeight, onPhoneOnly, state.canAskHistory, onAskHistory, state.background, onAskBackground, onDismiss = { showSettings = false })
+        if (showSettings) SettingsSheet(store, data, rawSnapshot.collectAsState().value, data.sources, data.heightMeters, onSetHeight, onPhoneOnly, state.canAskHistory, onAskHistory, state.background, onAskBackground, onWorkouts = { showSettings = false; showTraining = true }, onGuide = { showSettings = false; showGuide = true }, onDismiss = { showSettings = false })
         if (showInfo) InfoSheet(data.sources, onDismiss = { showInfo = false })
         metric?.let { ref ->
             if (ref is MetricRef.Fitness) FitnessSheet(ref.card, data, onDismiss = { metric = null })
@@ -284,6 +285,7 @@ fun PagerScreen(
             },
             onClose = { showTraining = false },
         )
+        if (showGuide) ExerciseGuide(activeWorkout?.place) { showGuide = false }
     }
 }
 
