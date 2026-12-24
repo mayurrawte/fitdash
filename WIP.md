@@ -8,7 +8,9 @@ Exercise guide: search or browse every exercise from the Workout screen, also mi
 
 Checked on an emulator: whole gym workout, restart mid-workout, Calm, Night at 1.3x text, Bold, real Health Connect save, late save, delete, missing permission. Not checked: a real phone, the rest beep and alert sound, the routine tick on screen (unit-tested only).
 
-Internal testing first. Before production: add workouts to the store description ("writes only what you enter yourself") in Play and in `full_description.txt`. If a watch records the same session, both show in the list; overlapping minutes count once.
+On Play internal testing since 24 Dec, 12:34 PM; no tag or GitHub release yet. v0.13.0 is live in Play production.
+
+Before production: finish the Play Health apps form (declare `WRITE_EXERCISE`; its answers say "no internet permission", which is only true of the GitHub build), and add workouts to the store description ("writes only what you enter yourself") in Play and in `full_description.txt`. If a watch records the same session, both show in the list; overlapping minutes count once.
 
 ## 23 Dec 2026: v0.13.0 (code 18) prepared on `next-0.13`, not pushed or tagged
 
