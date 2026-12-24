@@ -1,5 +1,13 @@
 # WIP — handoff
 
+## 24 Dec 2026: Workout section on branch `workout` (for 0.14), local only
+
+Gym or home, five exercises (legs, push, pull, hips and back, core), swaps, moving figures with steps, set and rest timer, next target from last time, muscle map, routine tick, saved to Health Connect as strength training. 47 exercises in `metrics/Exercises.kt`; plans and progression in `metrics/Training.kt`; `settings/WorkoutStore.kt` keeps `workouts.json`, including a workout under way. Figures and steps are our own: free-exercise-db's images are not public domain.
+
+Checked on an emulator: whole gym workout, restart mid-workout, Calm, Night at 1.3x text, Bold, real Health Connect save, late save, delete, missing permission. Not checked: a real phone, the rest beep, the routine tick on screen (unit-tested only).
+
+Before release: Play Health Connect declaration for `WRITE_EXERCISE`, privacy page, README and store text ("writes only what you enter"), version bump and changelog. If a watch records the same session, both show and both count towards active minutes.
+
 ## 23 Dec 2026: v0.13.0 (code 18) prepared on `next-0.13`, not pushed or tagged
 
 - Routine carried over from the `routine` branch (8080cff, now superseded): Settings › Routine to create, paste, import or edit; prompt card on Today; Routine tab on Log. Reminders run at each item's time through a one-time job (`Reminders.scheduleRoutine`), and an unanswered item no longer blocks later ones. The AI prompt asks to leave medicines out, since WorkManager can run late.

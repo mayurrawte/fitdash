@@ -1,5 +1,11 @@
 package app.fitdash.ui.pages
 
+import app.fitdash.settings.LoggedWorkout
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -59,7 +65,7 @@ private const val MIN_SESSION_HR_SAMPLES = 10
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WorkoutSheet(workout: Workout, line: List<Double>, miles: Boolean, onDismiss: () -> Unit) {
+fun WorkoutSheet(workout: Workout, line: List<Double>, miles: Boolean, logged: LoggedWorkout? = null, onDelete: () -> Unit = {}, onDismiss: () -> Unit) {
     val zone = ZoneId.systemDefault()
     val title = workoutTitle(workout)
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = LocalTheme.current.bgMid) {
@@ -76,12 +82,14 @@ fun WorkoutSheet(workout: Workout, line: List<Double>, miles: Boolean, onDismiss
             )
             Text(
                 "${clock(workout.start, zone)} – ${clock(workout.end, zone)}".uppercase() +
-                    (workout.app.takeIf { it.isNotEmpty() }?.let { " · VIA ${sourceAppName(it).uppercase()}" } ?: ""),
+                    (workout.app.takeIf { it.isNotEmpty() && logged == null }?.let { " · VIA ${sourceAppName(it).uppercase()}" } ?: ""),
                 Modifier.padding(horizontal = Space.xl, vertical = Space.xs),
                 style = Type.tiny,
                 color = Palette.Muted,
             )
-            SetsCard(workout)
+            if (logged != null) SectionCard("SETS", Modifier.padding(top = Space.l), trailing = "${logged.sets.size} ${if (logged.sets.size == 1) "set" else "sets"}") {
+                LoggedRows(logged.sets, LocalPrefs.current.weightLb)
+            } else SetsCard(workout)
             if (line.size >= MIN_SESSION_HR_SAMPLES) {
                 SectionCard("HEART RATE", Modifier.padding(top = Space.l), trailing = workout.avgHr?.let { "avg ${it.roundToInt()} · max ${workout.maxHr?.roundToInt() ?: "—"} bpm" }) {
                     GapLine("workout-hr-${workout.start}", line, Modifier.fillMaxWidth().height(90.dp))
@@ -109,6 +117,12 @@ fun WorkoutSheet(workout: Workout, line: List<Double>, miles: Boolean, onDismiss
                     color = Palette.Muted,
                 )
             }
+            if (logged != null) {
+                var sure by remember { mutableStateOf(false) }
+                TextButton(onClick = { if (sure) onDelete() else sure = true }, modifier = Modifier.padding(horizontal = Space.m)) {
+                    Text(if (sure) "Tap again to delete this workout" else "Delete workout", style = Type.label, color = Palette.Bad)
+                }
+            }
         }
     }
 }
@@ -120,7 +134,7 @@ private fun SetsCard(workout: Workout) {
     if (blocks.isEmpty()) {
         if (workoutIcon(workout.type) == WorkoutIcon.STRENGTH) {
             Text(
-                "Log sets in an app that saves them to Health Connect, such as openGym, and they show here.",
+                "Start your next workout from the Activity page and its sets show here.",
                 Modifier.padding(horizontal = Space.xl, vertical = Space.s),
                 style = Type.small,
                 color = Palette.Muted,

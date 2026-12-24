@@ -4,6 +4,7 @@ import app.fitdash.health.Availability
 import app.fitdash.health.HealthSnapshot
 import app.fitdash.health.HealthSource
 import app.fitdash.health.ReadProgress
+import app.fitdash.settings.LoggedWorkout
 import app.fitdash.settings.NutrientKind
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -22,4 +23,6 @@ object DemoSource : HealthSource {
     override suspend fun setHeight(meters: Double, at: Instant) = false
     override suspend fun addNutrient(kind: NutrientKind, amount: Double, at: Instant): String? = null
     override suspend fun deleteNutrient(id: String) = false
+    override suspend fun addWorkout(workout: LoggedWorkout): String? = "demo"
+    override suspend fun deleteWorkout(id: String) = true
 }

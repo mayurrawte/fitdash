@@ -130,7 +130,9 @@ val SEGMENT_MUSCLES: Map<Int, MuscleWork> = run {
 // Sets an app logged without naming the lift: they count as sets but fill no muscle.
 val GENERIC_LIFTS = setOf(SegmentType.UNKNOWN, SegmentType.WEIGHTLIFTING, SegmentType.OTHER_WORKOUT)
 
-fun isLift(type: Int): Boolean = type in SEGMENT_MUSCLES || type in GENERIC_LIFTS
+fun musclesOf(type: Int): MuscleWork? = SEGMENT_MUSCLES[type] ?: ownExercise(type)?.work
+
+fun isLift(type: Int): Boolean = musclesOf(type) != null || type in GENERIC_LIFTS
 
 // The lifting sets of one session: inside the session, in order, a set written twice counted once.
 fun liftSets(workout: Workout): List<WorkoutSet> =
@@ -161,7 +163,7 @@ fun muscleSets(snapshot: HealthSnapshot, date: LocalDate, zone: ZoneId, days: Lo
     for (w in snapshot.workouts) {
         for (s in liftSets(w)) {
             if (s.start.atZone(zone).toLocalDate() !in from..date) continue
-            val work = SEGMENT_MUSCLES[s.type] ?: continue
+            val work = musclesOf(s.type) ?: continue
             for (m in work.primary) out[m] = (out[m] ?: 0.0) + 1.0
             for (m in work.secondary) out[m] = (out[m] ?: 0.0) + 0.5
         }
@@ -177,7 +179,7 @@ fun lastTrained(snapshot: HealthSnapshot, date: LocalDate, zone: ZoneId): Map<Mu
         for (s in liftSets(w)) {
             val day = s.start.atZone(zone).toLocalDate()
             if (day !in from..date) continue
-            val work = SEGMENT_MUSCLES[s.type] ?: continue
+            val work = musclesOf(s.type) ?: continue
             for (m in work.primary + work.secondary) if (out[m]?.isBefore(day) != false) out[m] = day
         }
     }

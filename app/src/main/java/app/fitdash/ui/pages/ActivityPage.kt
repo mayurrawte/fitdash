@@ -59,11 +59,12 @@ private fun againstAverage(value: Double, average: Double?): Status? =
     average?.takeIf { it > 0 }?.let { scoreStatus((value / it * 100).roundToInt().coerceAtMost(100)) }
 
 @Composable
-fun ActivityPage(data: TodayData, chrome: PageChrome, miles: Boolean, onOpenWorkout: (Workout) -> Unit = {}, onOpenMuscles: () -> Unit = {}) {
+fun ActivityPage(data: TodayData, chrome: PageChrome, miles: Boolean, onOpenWorkout: (Workout) -> Unit = {}, onOpenMuscles: () -> Unit = {}, workoutCard: (@Composable () -> Unit)? = null) {
     val a = data.activity
     val zone = ZoneId.systemDefault()
     @Composable fun opener(kind: MetricKind) = metricOpener(MetricRef.Kind(kind))
     PageColumn(chrome, accent = Palette.Green) {
+        if (workoutCard != null) item(key = "start-workout") { workoutCard() }
         if (a == null) {
             item(key = "empty") { EmptyState(if (data.isToday) "No activity yet today" else "No activity recorded", if (LocalPrefs.current.phoneOnly) "Steps show up here as you walk with your phone." else "Sync your watch or ring, then pull down to refresh.") }
         } else {

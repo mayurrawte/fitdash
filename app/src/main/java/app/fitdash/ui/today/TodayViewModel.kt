@@ -18,6 +18,9 @@ import app.fitdash.metrics.buildToday
 import app.fitdash.metrics.withEstimatedRestingHr
 import app.fitdash.settings.Entry
 import app.fitdash.settings.JournalStore
+import app.fitdash.settings.LoggedWorkout
+import app.fitdash.settings.WorkoutStore
+import app.fitdash.metrics.withLogged
 import app.fitdash.settings.NutrientKind
 import app.fitdash.settings.Settings
 import app.fitdash.ui.aiSummary
@@ -81,6 +84,7 @@ class TodayViewModel(
     // After each save, so home-screen widgets redraw from the new cache.
     private val onCacheSaved: suspend () -> Unit = {},
     private val journal: JournalStore? = null,
+    private val training: WorkoutStore? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow<TodayUiState>(TodayUiState.Loading)
     val state: StateFlow<TodayUiState> = _state
@@ -91,6 +95,7 @@ class TodayViewModel(
     private var job: Job? = null
     private var rebuildJob: Job? = null
     private var retryJob: Job? = null
+    private var workoutRetry: Job? = null
     // Nutrient adds whose own write is still running; their entries have no id yet but must not be retried.
     private val adding = mutableSetOf<Pair<NutrientKind, Instant>>()
     private var snapshot: HealthSnapshot? = null
@@ -141,6 +146,7 @@ class TodayViewModel(
     // The night typed in this session, so it can be removed again.
     private var lastSleep: String? = null
     private var savingSleep = false
+    private var savingWorkout: Instant? = null
     // A night logged or removed further back than an incremental read reaches: the next read starts there.
     private var rereadFrom: Instant? = null
     private val _savedNight = MutableStateFlow<Pair<Instant, Instant>?>(null)
@@ -149,6 +155,7 @@ class TodayViewModel(
     init {
         viewModelScope.launch { settings.map { it.goals() to it.aiFullHistory }.distinctUntilChanged().drop(1).collect { rebuild() } }
         journal?.let { j -> viewModelScope.launch { j.flow.drop(1).collect { rebuild() } } }
+        training?.let { t -> viewModelScope.launch { t.log.drop(1).collect { rebuild() } } }
     }
 
     fun select(date: LocalDate) {
@@ -175,7 +182,8 @@ class TodayViewModel(
 
     private fun build(read: HealthSnapshot, now: ZonedDateTime, date: LocalDate, goals: Goals, water: Double = 0.0): Pair<TodayData, String> {
         val today = now.toLocalDate()
-        val snapshot = if (water == 0.0) read else read.copy(waterDaily = read.waterDaily + (today to (read.waterDaily[today] ?: 0.0) + water))
+        val logged = withLogged(read, training?.log?.value.orEmpty())
+        val snapshot = if (water == 0.0) logged else logged.copy(waterDaily = logged.waterDaily + (today to (logged.waterDaily[today] ?: 0.0) + water))
         val data = buildToday(snapshot, now, date, goals, augmented = true, journal = journal?.flow?.value.orEmpty())
         return data to aiSummary(snapshot, data, now, days = if (settings.value.aiFullHistory) data.trend.size else 7)
     }
@@ -286,6 +294,30 @@ class TodayViewModel(
             } else messageChannel.trySend("Couldn't save to Health Connect")
         }
     }
+    // The workout is already in the store and on screen; Health Connect gets its copy here, or on a later read if this fails.
+    fun saveWorkout(workout: LoggedWorkout) {
+        val training = training ?: return
+        savingWorkout = workout.start
+        viewModelScope.launch {
+            val id = try { source.addWorkout(workout) } finally { savingWorkout = null }
+            if (id == null) writeFailed() else if (training.log.value.none { it.start == workout.start }) source.deleteWorkout(id) else training.setRecordId(workout.start, id)
+        }
+    }
+
+    fun deleteWorkout(workout: LoggedWorkout) {
+        val training = training ?: return
+        viewModelScope.launch {
+            val id = training.log.value.firstOrNull { it.start == workout.start }?.recordId
+            if (id != null && !source.deleteWorkout(id)) {
+                messageChannel.trySend("Couldn't delete it from Health Connect")
+                return@launch
+            }
+            training.remove(workout.start)
+            rereadFrom = workout.start
+            load()
+        }
+    }
+
     fun setHeight(cm: Int) {
         viewModelScope.launch {
             if (source.setHeight(cm / 100.0, clock().toInstant())) load() else writeFailed()
@@ -423,6 +455,13 @@ class TodayViewModel(
                     val id = source.addNutrient(kind, live.amount, live.at) ?: return@launch
                     if (journal.flow.value[date]?.entries(kind).orEmpty().any { it.at == entry.at }) journal.setRecordId(date, kind, entry.at, id)
                     else source.deleteNutrient(id)
+                }
+            }
+            if (fresh && training != null && workoutRetry?.isActive != true) workoutRetry = viewModelScope.launch {
+                for (w in training.log.value) {
+                    if (w.recordId != null || w.start == savingWorkout) continue
+                    val id = source.addWorkout(w) ?: return@launch
+                    if (training.log.value.any { it.start == w.start }) training.setRecordId(w.start, id) else source.deleteWorkout(id)
                 }
             }
         }

@@ -40,7 +40,9 @@ import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Volume
 import app.fitdash.BuildConfig
 import app.fitdash.metrics.Tuning
+import app.fitdash.settings.LoggedWorkout
 import app.fitdash.settings.NutrientKind
+import app.fitdash.metrics.exercise
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import java.util.concurrent.atomic.AtomicBoolean
@@ -90,11 +92,12 @@ class HealthReader(private val context: Context) : HealthSource {
     private val writeHeight = HealthPermission.getWritePermission(HeightRecord::class)
     private val writeSteps = HealthPermission.getWritePermission(StepsRecord::class)
     private val writeSleep = HealthPermission.getWritePermission(SleepSessionRecord::class)
+    private val writeExercise = HealthPermission.getWritePermission(ExerciseSessionRecord::class)
     private val writeNutrition = HealthPermission.getWritePermission(NutritionRecord::class)
     private val history = HISTORY_PERMISSION.takeIf { it in declared }
 
     override val allPermissions: Set<String> =
-        types.map { HealthPermission.getReadPermission(it.type) }.toSet() + writeWater + writeHeight + writeSteps + writeSleep + listOfNotNull(history) +
+        types.map { HealthPermission.getReadPermission(it.type) }.toSet() + writeWater + writeHeight + writeSteps + writeSleep + writeExercise + listOfNotNull(history) +
             listOfNotNull(writeNutrition.takeIf { BuildConfig.FLAVOR != "play" })
 
     override val historyPermission: String? get() = history
@@ -419,6 +422,27 @@ class HealthReader(private val context: Context) : HealthSource {
         false
     }
 
+    override suspend fun addWorkout(workout: LoggedWorkout): String? {
+        if (writeExercise !in grantedPermissions()) return null
+        return try {
+            client.insertRecords(listOf(workoutRecord(workout, ZoneId.systemDefault()))).recordIdsList.first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("fitdash", "Could not save the workout", e)
+            null
+        }
+    }
+
+    override suspend fun deleteWorkout(id: String): Boolean = try {
+        client.deleteRecords(ExerciseSessionRecord::class, listOf(id), emptyList())
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
+    }
+
     private suspend inline fun <reified T : Record> latest(now: ZonedDateTime): T? =
         client.readRecords(ReadRecordsRequest(T::class, TimeRangeFilter.before(now.toInstant()), ascendingOrder = false, pageSize = 1)).records.firstOrNull()
 
@@ -459,6 +483,18 @@ class HealthReader(private val context: Context) : HealthSource {
         emptyList()
     }
 }
+
+// The client id makes a retry replace the record instead of adding a second one. Health Connect has no field for weight.
+internal fun workoutRecord(w: LoggedWorkout, zone: ZoneId) = ExerciseSessionRecord(
+    startTime = w.start, startZoneOffset = zone.rules.getOffset(w.start), endTime = w.end, endZoneOffset = zone.rules.getOffset(w.end),
+    metadata = Metadata.manualEntry("fitdash-workout-${w.start.toEpochMilli()}"),
+    exerciseType = ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
+    title = w.name,
+    segments = w.sets.mapNotNull { s ->
+        val e = exercise(s.exercise) ?: return@mapNotNull null
+        ExerciseSegment(s.start, s.end, e.segment, if (e.timed) 0 else s.amount)
+    },
+)
 
 private inline fun <reified T : Record> Map<KClass<out Record>, List<Record>>.of(): List<T> =
     this[T::class].orEmpty().filterIsInstance<T>()

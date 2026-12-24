@@ -1,5 +1,11 @@
 package app.fitdash.ui
 
+import org.junit.Assert.assertNull
+import java.io.File
+import app.fitdash.settings.WorkoutStore
+import app.fitdash.settings.ActiveWorkout
+import app.fitdash.metrics.loggedSet
+import app.fitdash.metrics.Place
 import app.fitdash.IST
 import app.fitdash.TODAY
 import app.fitdash.health.Availability
@@ -11,6 +17,7 @@ import app.fitdash.health.HealthSource
 import app.fitdash.health.SourceStatus
 import app.fitdash.settings.Entry
 import app.fitdash.settings.JournalStore
+import app.fitdash.settings.LoggedWorkout
 import app.fitdash.settings.NutrientKind
 import app.fitdash.settings.Settings
 import app.fitdash.ui.today.TodayUiState
@@ -115,6 +122,14 @@ private class FakeSource(
         return "nutrition-${nutrientsAdded.size}"
     }
     override suspend fun deleteNutrient(id: String): Boolean { nutrientsDeleted += id; return true }
+    val workoutsAdded = mutableListOf<LoggedWorkout>()
+    val workoutsDeleted = mutableListOf<String>()
+    override suspend fun addWorkout(workout: LoggedWorkout): String? {
+        if (!canWrite) return null
+        workoutsAdded += workout
+        return "workout-${workoutsAdded.size}"
+    }
+    override suspend fun deleteWorkout(id: String): Boolean { workoutsDeleted += id; return true }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -661,5 +676,27 @@ class TodayViewModelTest {
         source.nutrientGates[0].complete("r1")
         assertEquals(listOf("r1"), source.nutrientsDeleted)
         assertEquals(null, journal.flow.value[TODAY])
+    }
+
+    @Test fun workoutSavedLaterWhenPermissionComesAndDeletedEverywhere() = runTest {
+        val source = FakeSource(granted = setOf("read"), canWrite = false)
+        val training = WorkoutStore(File(tmp.root, "workouts.json"), CoroutineScope(Dispatchers.Unconfined))
+        val vm = TodayViewModel(source, { now }, work = Dispatchers.Main, training = training).also { it.load() }
+        val start = now.toInstant().minusSeconds(1800)
+        val active = ActiveWorkout(start, "home_a", "Full body A", Place.HOME, listOf("push_up"))
+        training.setActive(active.copy(sets = listOf(loggedSet(active, "push_up", 10, null, start.plusSeconds(60)))))
+        val done = training.finish(now.toInstant())!!
+        vm.saveWorkout(done)
+        assertNull(training.log.value.single().recordId)
+        assertEquals("on screen without Health Connect", 1, (vm.state.value as TodayUiState.Ready).data.workouts.size)
+        source.canWrite = true
+        vm.load()
+        assertEquals("workout-1", training.log.value.single().recordId)
+        vm.load()
+        assertEquals("not written twice", 1, source.workoutsAdded.size)
+        vm.deleteWorkout(training.log.value.single())
+        assertEquals(listOf("workout-1"), source.workoutsDeleted)
+        assertTrue(training.log.value.isEmpty())
+        assertTrue((vm.state.value as TodayUiState.Ready).data.workouts.isEmpty())
     }
 }

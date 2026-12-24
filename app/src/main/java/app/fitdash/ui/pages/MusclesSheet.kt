@@ -66,7 +66,7 @@ fun MusclesSheet(data: TodayData, onDismiss: () -> Unit) {
                 )
             }
             Text(
-                "Counted from the sets your logging app saves to Health Connect. Lifts it saves without a name count as sets but fill no muscle.",
+                "Counted from workouts you do in fitdash and sets other apps save to Health Connect. Lifts those apps save without a name count as sets but fill no muscle.",
                 Modifier.padding(horizontal = Space.xl),
                 style = Type.small,
                 color = Palette.Muted,

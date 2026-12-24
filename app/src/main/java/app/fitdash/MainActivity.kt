@@ -2,6 +2,7 @@ package app.fitdash
 
 import app.fitdash.metrics.routineFor
 import app.fitdash.settings.RoutineStore
+import app.fitdash.settings.WorkoutStore
 import android.Manifest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
@@ -113,7 +114,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         clearShareCache(applicationContext)
         demo = BuildConfig.DEBUG && intent.getBooleanExtra("demo", false)
-        val vm: TodayViewModel by viewModels { viewModelFactory { initializer { TodayViewModel(if (demo) DemoSource else HealthReader(applicationContext), settings = SettingsStore.get(applicationContext).flow, onReadFailed = { Log.w("fitdash", "Health Connect read failed", it) }, writeBrief = ::fetchBrief, savedBrief = BriefStore.load(applicationContext), onBriefWritten = { BriefStore.save(applicationContext, it) }, store = if (demo) null else SnapshotCache(applicationContext), onCacheSaved = { FitdashWidget().updateAll(applicationContext) }, journal = JournalStore.get(applicationContext)) } } }
+        val vm: TodayViewModel by viewModels { viewModelFactory { initializer { TodayViewModel(if (demo) DemoSource else HealthReader(applicationContext), settings = SettingsStore.get(applicationContext).flow, onReadFailed = { Log.w("fitdash", "Health Connect read failed", it) }, writeBrief = ::fetchBrief, savedBrief = BriefStore.load(applicationContext), onBriefWritten = { BriefStore.save(applicationContext, it) }, store = if (demo) null else SnapshotCache(applicationContext), onCacheSaved = { FitdashWidget().updateAll(applicationContext) }, journal = JournalStore.get(applicationContext), training = WorkoutStore.get(applicationContext)) } } }
         splash.setKeepOnScreenCondition { vm.state.value == TodayUiState.Loading && SystemClock.uptimeMillis() - splashStart < SPLASH_MAX_MILLIS }
         splash.setOnExitAnimationListener { provider ->
             val view = provider.view
@@ -166,6 +167,7 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
             if (demo) DemoSource else HealthReader(context.applicationContext), settings = store.flow, onReadFailed = { Log.w("fitdash", "Health Connect read failed", it) }, writeBrief = ::fetchBrief, savedBrief = BriefStore.load(context.applicationContext), onBriefWritten = { BriefStore.save(context.applicationContext, it) },
             store = if (demo) null else SnapshotCache(context.applicationContext), onCacheSaved = { FitdashWidget().updateAll(context.applicationContext) },
             journal = JournalStore.get(context.applicationContext),
+            training = WorkoutStore.get(context.applicationContext),
         )
     }
     val settings by store.flow.collectAsStateWithLifecycle()
@@ -277,6 +279,8 @@ private fun App(store: SettingsStore, openPage: MutableStateFlow<Int?>) {
                     onAddSleep = vm::addSleep,
                     onRemoveSleep = vm::removeSleep,
                     savedNight = savedNight,
+                    onSaveWorkout = vm::saveWorkout,
+                    onDeleteWorkout = vm::deleteWorkout,
                     onAskHistory = { askPermissions.launch(vm.permissions) },
                     onAskBackground = { askPermissions.launch(setOf(BACKGROUND_PERMISSION)) },
                     openPage = page,

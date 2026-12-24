@@ -1,5 +1,9 @@
 package app.fitdash.ui
 
+import app.fitdash.metrics.Exercise
+import app.fitdash.metrics.Load
+import app.fitdash.metrics.ownExercise
+import app.fitdash.settings.LoggedSet
 import app.fitdash.health.SourceStatus
 import app.fitdash.health.Workout
 import app.fitdash.metrics.ExerciseType
@@ -496,7 +500,33 @@ fun segmentName(type: Int): String = when (type) {
     SegmentType.PLANK -> "Plank"
     SegmentType.PULL_UP -> "Pull-up"
     SegmentType.SQUAT -> "Squat"
-    else -> "Other lift"
+    else -> ownExercise(type)?.name ?: "Other lift"
+}
+
+fun loadText(load: Load): String = when (load) {
+    Load.NONE -> "No equipment"
+    Load.DUMBBELLS -> "Two dumbbells"
+    Load.DUMBBELL -> "One weight"
+    Load.BARBELL -> "Barbell"
+    Load.MACHINE -> "Machine"
+    Load.BAND -> "Band"
+}
+
+fun amountText(e: Exercise, amount: Int): String = "$amount${if (e.timed) "s" else ""}${if (e.eachSide) " each side" else ""}"
+
+// "40 kg" or "90 lb"; dumbbells and stacks move in half kilos at the finest.
+fun formatLift(kg: Double, lb: Boolean): String {
+    val v = ((if (lb) kg / 0.45359237 else kg) * 2).roundToInt() / 2.0
+    return "${if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()} ${if (lb) "lb" else "kg"}"
+}
+
+// "40 kg × 10, 10, 8", with a new weight starting a new run.
+fun setsText(e: Exercise, sets: List<LoggedSet>, lb: Boolean): String {
+    val runs = mutableListOf<MutableList<LoggedSet>>()
+    for (s in sets) if (runs.lastOrNull()?.last()?.kg == s.kg && runs.isNotEmpty()) runs.last() += s else runs += mutableListOf(s)
+    return runs.joinToString(" · ") { run ->
+        (run.first().kg?.let { "${formatLift(it, lb)} × " } ?: "") + run.joinToString(", ") { "${it.amount}${if (e.timed) "s" else ""}" }
+    }
 }
 
 fun workoutTitle(w: Workout): String {

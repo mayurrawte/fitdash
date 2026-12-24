@@ -1,5 +1,23 @@
 package app.fitdash.ui.pages
 
+import java.time.ZoneId
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Text
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
+import app.fitdash.ui.theme.Type
+import app.fitdash.ui.theme.Tint
+import app.fitdash.ui.components.StripCard
+import app.fitdash.settings.WorkoutStore
+import app.fitdash.settings.LoggedWorkout
+import app.fitdash.metrics.routinePick
+import app.fitdash.metrics.offerWorkout
+import app.fitdash.metrics.nextPlan
+import app.fitdash.metrics.exercise
+import app.fitdash.metrics.Place
+import app.fitdash.metrics.PLANS
+import app.fitdash.BuildConfig
 import app.fitdash.settings.RoutineStore
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +62,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import app.fitdash.settings.JournalStore
 import app.fitdash.settings.NutrientKind
@@ -106,6 +125,8 @@ fun PagerScreen(
     onAddSleep: (Instant, Instant) -> Unit = { _, _ -> },
     onRemoveSleep: () -> Unit = {},
     savedNight: Pair<Instant, Instant>? = null,
+    onSaveWorkout: (LoggedWorkout) -> Unit = {},
+    onDeleteWorkout: (LoggedWorkout) -> Unit = {},
     onAskHistory: () -> Unit = {},
     onSync: (String) -> Unit = {},
     onAskBackground: () -> Unit = {},
@@ -131,6 +152,23 @@ fun PagerScreen(
     val days by journal.flow.collectAsState()
     val routine by remember { RoutineStore.get(context) }.flow.collectAsState()
     val today = if (data.isToday) data.date else LocalDate.now()
+    val training = remember { WorkoutStore.get(context) }
+    val workoutLog by training.log.collectAsState()
+    val activeWorkout by training.active.collectAsState()
+    var showTraining by rememberSaveable { mutableStateOf(false) }
+    val startCard = @Composable {
+        val a = activeWorkout
+        val plan = nextPlan(PLANS.firstOrNull { it.id == workoutLog.maxByOrNull { w -> w.start }?.plan }?.place ?: Place.GYM, workoutLog)
+        StripCard({ showTraining = true }, if (a != null) "Continue workout" else "Start a workout", tint = Tint.SAND) {
+            Icon(NavIcons.strength, null, Modifier.size(22.dp), tint = Palette.Accent)
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(if (a != null) "Workout under way" else "Start a workout", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = Palette.Text)
+                Text(if (a != null) "${a.index + 1} of ${a.exercises.size} · ${exercise(a.exercises[a.index])!!.name}" else "${plan.name} · gym or home · 5 exercises", style = Type.secondary, color = Palette.Muted)
+            }
+            Icon(NavIcons.chevronRight, null, Modifier.size(16.dp), tint = Palette.Faint)
+        }
+    }
+    val trainedOn = workoutLog.maxOfOrNull { it.start }?.atZone(ZoneId.systemDefault())?.toLocalDate()
 
     LaunchedEffect(openPage) {
         openPage?.let { pager.scrollToPage(it.coerceIn(0, NAV.size - 1)); onPageOpened() }
@@ -171,7 +209,8 @@ fun PagerScreen(
         PullToRefreshBox(
             isRefreshing = state.refreshing && pulled,
             onRefresh = { pulled = true; onRefresh() },
-            modifier = Modifier.fillMaxSize().background(Palette.Background),
+            // The workout covers everything, so a screen reader should not reach what is behind it.
+            modifier = Modifier.fillMaxSize().background(Palette.Background).then(if (showTraining) Modifier.clearAndSetSemantics {} else Modifier),
             state = refreshState,
             // Sits under the status bar and the top bar instead of over the date.
             indicator = {
@@ -194,10 +233,11 @@ fun PagerScreen(
                             onLooksSeen = { store.update { it.copy(looksSeen = true) } },
                             days = days,
                             onLogWater = { logSegment = 0; goTo(3) },
+                            workoutCard = startCard.takeIf { activeWorkout != null || offerWorkout(routine, data.date, trainedOn) },
                             routinePrompt = if (routine.isEmpty()) null else ({ RoutinePrompt(routine, data.date, journal) }),
                         )
                         1 -> SleepPage(data, chrome)
-                        2 -> ActivityPage(data, chrome, settings.miles, { workout = it }, { showMuscles = true })
+                        2 -> ActivityPage(data, chrome, settings.miles, { workout = it }, { showMuscles = true }, startCard.takeIf { data.isToday })
                         3 -> LogPage(data, chrome, journal, onAddWater, onUndoWater, onAddNutrient, onRemoveNutrient, onAddSleep, onRemoveSleep, savedNight, logSegment, { logSegment = it }, routine)
                         else -> TrendsPage(data, chrome, days)
                     }
@@ -228,8 +268,22 @@ fun PagerScreen(
             else MetricDetailSheet(ref, data, settings.miles, onDismiss = { metric = null })
         }
         if (showMuscles) MusclesSheet(data, onDismiss = { showMuscles = false })
-        workout?.let { WorkoutSheet(it, data.workoutHr[it.start].orEmpty(), settings.miles, onDismiss = { workout = null }) }
+        workout?.let { WorkoutSheet(it, data.workoutHr[it.start].orEmpty(), settings.miles,
+            logged = workoutLog.firstOrNull { w -> w.start == it.start }?.takeIf { _ -> it.app == BuildConfig.APPLICATION_ID },
+            onDelete = { workoutLog.firstOrNull { w -> w.start == it.start }?.let(onDeleteWorkout); workout = null },
+            onDismiss = { workout = null },
+        ) }
         if (showCalendar) DatePickerSheet(data.date, today, data.daysBack, onSelectDate, onDismiss = { showCalendar = false })
+        // Last, so it covers the pages and the bottom bar.
+        if (showTraining) WorkoutScreen(
+            training,
+            onFinished = { done, place ->
+                onSaveWorkout(done)
+                val date = done.start.atZone(ZoneId.systemDefault()).toLocalDate()
+                routinePick(routine, date, place)?.let { (id, pick) -> journal.setRoutine(date, id, pick) }
+            },
+            onClose = { showTraining = false },
+        )
     }
 }
 

@@ -164,6 +164,7 @@ fun TodayPage(
     days: Map<LocalDate, DayJournal> = emptyMap(),
     onLogWater: () -> Unit = {},
     routinePrompt: (@Composable () -> Unit)? = null,
+    workoutCard: (@Composable () -> Unit)? = null,
 ) {
     val r = data.readiness
     val score = (r as? ReadinessResult.Ready)?.score
@@ -234,6 +235,7 @@ fun TodayPage(
             }
         }
         if (data.isToday && routinePrompt != null) item(key = "routine-prompt") { routinePrompt() }
+        if (data.isToday && workoutCard != null) item(key = "start-workout") { workoutCard() }
         if (timeline != null && !prefs.focus) revealItem("timeline", 1) {
             DayTimeline(timeline, { onOpen(1) }, { onOpenWorkout(workouts[it]) }, if (prefs.showHeartRate) metricOpener(MetricRef.Kind(MetricKind.HEART_RATE)) else null)
         }
