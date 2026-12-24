@@ -15,7 +15,7 @@ fitdash is built so that data only leaves your phone when you choose to share it
 
 - **No server, no API, no account.** There is no backend. Nothing to sign up for.
 - **No internet permission.** The release APK requests no `INTERNET` permission, so fitdash itself cannot connect to the internet. It can open links (the GitHub page, Buy Me a Coffee and the Play Store page for Health Connect) in your browser or the Play Store; these carry none of your data.
-- **Writes only what you enter.** fitdash writes only the water, height, protein and caffeine you enter yourself (protein and caffeine on the GitHub build only). It never changes or deletes any other data. Undo deletes only the water entry you just added.
+- **Writes only what you enter.** fitdash writes only the workouts you do in it and the water, height, sleep, protein and caffeine you enter yourself (protein and caffeine on the GitHub build only). It never changes or deletes any other data. Undo and delete remove only what you added in fitdash.
 - **Your routine stays on the phone.** A routine you paste, import or type is kept in private app storage with your answers. "Create with AI" shares only a fixed prompt, none of your data, through the share sheet.
 - **No analytics, crash reporting, ads or trackers.** The only third-party libraries are AndroidX/Compose and the Health Connect client.
 - **Nothing leaves unless you share it.** "Ask AI" and "Share day" open the Android share sheet. You pick the app; fitdash makes no network connections and hands the text or image to it. Both contain health metrics, so the app or AI service you pick handles them under its own privacy policy.
@@ -30,8 +30,9 @@ Read the full [privacy policy](https://mayurrawte.is-a.dev/fitdash/privacy.html)
 Don't take our word for it. Check the APK you downloaded:
 
 ```
-# 1. No INTERNET permission (only Health Connect READ permissions, plus WRITE_HYDRATION, WRITE_HEIGHT and WRITE_NUTRITION)
-#    plus WAKE_LOCK and RECEIVE_BOOT_COMPLETED, which Android's WorkManager uses to keep the opt-in background
+# 1. No INTERNET permission (only Health Connect READ permissions, plus WRITE_HYDRATION, WRITE_HEIGHT, WRITE_NUTRITION, WRITE_STEPS, WRITE_SLEEP and WRITE_EXERCISE)
+#    plus FOREGROUND_SERVICE, which counts down a rest between sets with the screen off,
+#    and WAKE_LOCK and RECEIVE_BOOT_COMPLETED, which Android's WorkManager uses to keep the opt-in background
 #    refresh (Settings › Background refresh) scheduled. It only updates the private copy and the widget.
 aapt dump permissions fitdash.apk
 

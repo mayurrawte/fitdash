@@ -15,7 +15,7 @@ aapt dump permissions fitdash.apk
 apksigner verify --print-certs fitdash.apk
 ```
 
-- The permissions list should contain only Health Connect READ permissions, plus `WRITE_HYDRATION`, `WRITE_HEIGHT` and `WRITE_NUTRITION` (and `app.fitdash.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, which Android adds automatically). There should be no `INTERNET`.
+- The permissions list should contain only Health Connect READ permissions, plus `WRITE_HYDRATION`, `WRITE_HEIGHT`, `WRITE_NUTRITION`, `WRITE_STEPS`, `WRITE_SLEEP` and `WRITE_EXERCISE`, `FOREGROUND_SERVICE` for counting down a rest between sets, `ACTIVITY_RECOGNITION` for the phone step counter, `POST_NOTIFICATIONS`, and WorkManager's `WAKE_LOCK` and `RECEIVE_BOOT_COMPLETED` (and `app.fitdash.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, which Android adds automatically). There should be no `INTERNET`.
 - The signing certificate SHA-256 should be:
 
 ```

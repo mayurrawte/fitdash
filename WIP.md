@@ -1,6 +1,6 @@
 # WIP — handoff
 
-## 24 Dec 2026: Workout section on branch `workout` (for 0.14), local only
+## 24 Dec 2026: v0.14.0 (code 19), workouts, exercise guide and rest alert
 
 Gym or home, five exercises (legs, push, pull, hips and back, core), swaps, moving figures with steps, set and rest timer, next target from last time, muscle map, routine tick, saved to Health Connect as strength training. 54 exercises in `metrics/Exercises.kt`; plans and progression in `metrics/Training.kt`; `settings/WorkoutStore.kt` keeps `workouts.json`, including a workout under way. Figures and steps are our own: free-exercise-db's images are not public domain.
 
@@ -8,7 +8,7 @@ Exercise guide: search or browse every exercise from the Workout screen, also mi
 
 Checked on an emulator: whole gym workout, restart mid-workout, Calm, Night at 1.3x text, Bold, real Health Connect save, late save, delete, missing permission. Not checked: a real phone, the rest beep and alert sound, the routine tick on screen (unit-tested only).
 
-Before release: check whether Play asks for a foreground service declaration, Play Health Connect declaration for `WRITE_EXERCISE`, privacy page, README and store text ("writes only what you enter"), version bump and changelog. If a watch records the same session, both show in the list; overlapping minutes count once.
+Internal testing first. Before production: add workouts to the store description ("writes only what you enter yourself") in Play and in `full_description.txt`. If a watch records the same session, both show in the list; overlapping minutes count once.
 
 ## 23 Dec 2026: v0.13.0 (code 18) prepared on `next-0.13`, not pushed or tagged
 

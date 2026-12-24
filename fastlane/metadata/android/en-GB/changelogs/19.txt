@@ -1,0 +1,3 @@
+New: Workouts. Pick gym or home and fitdash gives you five exercises, shows how to do each one, times your rests and suggests what to lift next time. An alert tells you when a rest is over, even with the screen off.
+New: Exercise guide. Search 54 exercises, with moving figures, steps and the muscles they work.
+Workouts are saved to Health Connect if you allow it.
