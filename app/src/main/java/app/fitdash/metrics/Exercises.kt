@@ -32,7 +32,39 @@ data class Figure(
     // Where a cable or band is fixed.
     val anchor: Point? = null,
     val front: Boolean = false,
+    val tempo: Tempo = EVEN,
 )
+
+// Which way the work is: towards the second pose, on the way back from it, or throughout.
+enum class Hard { OUT, BACK, ALL }
+
+data class Tempo(
+    val out: String, val back: String, val hard: Hard = Hard.OUT, val pause: String = "Pause",
+    val outMs: Int = 1000, val pauseMs: Int = 600, val backMs: Int = 2200, val walk: Boolean = false,
+)
+
+private val EVEN = Tempo("", "", Hard.ALL, "", 1400, 300, 1400)
+
+private fun lowerFirst(down: String, up: String) = Tempo(down, up, Hard.BACK, outMs = 2200, backMs = 1000)
+
+// Where the movement is: how far towards the second pose, what to do now, and how hard the muscles work, 0 to 1.
+data class Beat(val at: Float, val cue: String, val effort: Float, val back: Boolean)
+
+private const val SETTLE_MS = 400
+
+fun beat(t: Tempo, ms: Long): Beat {
+    val now = (ms % (t.outMs + t.pauseMs + t.backMs + SETTLE_MS)).toInt()
+    val back = now >= t.outMs + t.pauseMs
+    val x = if (back) ((now - t.outMs - t.pauseMs) / t.backMs.toFloat()).coerceAtMost(1f) else (now / t.outMs.toFloat()).coerceAtMost(1f)
+    val eased = x * x * (3 - 2 * x)
+    val at = if (back) 1 - eased else eased
+    val work = when (t.hard) {
+        Hard.OUT -> at
+        Hard.BACK -> if (back) sin(Math.PI * x).toFloat() else 0f
+        Hard.ALL -> 1f
+    }
+    return Beat(at, if (back) t.back else if (now < t.outMs) t.out else t.pause, work, back)
+}
 
 data class Exercise(
     val id: String, val name: String, val move: Move, val places: Set<Place>, val load: Load,
@@ -111,7 +143,7 @@ val EXERCISES: List<Exercise> = listOf(
         "goblet_squat", "Goblet squat", Move.SQUAT, BOTH, Load.DUMBBELL, SegmentType.SQUAT, SEGMENT_MUSCLES.getValue(SegmentType.SQUAT), 8, 12,
         listOf("Hold one dumbbell upright against your chest with both hands.", "Stand with feet shoulder-width apart.", "Sit down between your knees, keeping the weight close.", "Push through your whole foot to stand."),
         "If your heels lift, go a little less deep.",
-        Figure(Pose(at(48, 48), 2f, at(58, 31), at(48, 90)), Pose(at(37, 68), 28f, at(60, 55), at(48, 90)), Prop.DUMBBELL),
+        Figure(Pose(at(48, 48), 2f, at(58, 31), at(48, 90)), Pose(at(37, 68), 28f, at(60, 55), at(48, 90)), Prop.DUMBBELL, tempo = lowerFirst("Lower slowly", "Push up")),
     ),
     Exercise(
         "barbell_squat", "Barbell squat", Move.SQUAT, GYM, Load.BARBELL, SegmentType.SQUAT, SEGMENT_MUSCLES.getValue(SegmentType.SQUAT), 6, 10,
@@ -123,7 +155,7 @@ val EXERCISES: List<Exercise> = listOf(
         "leg_press", "Leg press", Move.SQUAT, GYM, Load.MACHINE, SegmentType.LEG_PRESS, SEGMENT_MUSCLES.getValue(SegmentType.LEG_PRESS), 8, 12,
         listOf("Sit with your back and hips flat against the pad.", "Put your feet shoulder-width apart in the middle of the plate.", "Release the safety and lower until your knees are at about a right angle.", "Push back up without locking your knees."),
         "Stop lowering if your hips lift off the seat.",
-        Figure(Pose(at(34, 74), -45f, at(36, 72), at(52, 58), toe = -131f), Pose(at(34, 74), -45f, at(36, 72), at(64, 48), toe = -131f), Prop.SLED, PropAt.FOOT, listOf(listOf(9, 58, 29, 79), listOf(29, 79, 42, 79), listOf(34, 79, 34, 92))),
+        Figure(Pose(at(34, 74), -45f, at(36, 72), at(52, 58), toe = -131f), Pose(at(34, 74), -45f, at(36, 72), at(64, 48), toe = -131f), Prop.SLED, PropAt.FOOT, listOf(listOf(9, 58, 29, 79), listOf(29, 79, 42, 79), listOf(34, 79, 34, 92)), tempo = Tempo("Push", "Lower slowly")),
     ),
     Exercise(
         "reverse_lunge", "Reverse lunge", Move.SQUAT, BOTH, Load.NONE, SegmentType.LUNGE, SEGMENT_MUSCLES.getValue(SegmentType.LUNGE), 8, 12,
@@ -161,6 +193,12 @@ val EXERCISES: List<Exercise> = listOf(
         "Use one leg at a time when this gets easy.",
         Figure(Pose(at(48, 48), 0f, at(70, 36), at(48, 90)), Pose(at(48, 42), 0f, at(70, 32), at(48, 85), toe = 60f), lines = listOf(listOf(74, 0, 74, 92))),
     ),
+    Exercise(
+        "seated_calf_raise", "Seated calf raise", Move.SQUAT, GYM, Load.MACHINE, SegmentType.WEIGHTLIFTING, work(Muscle.CALVES), 12, 20,
+        listOf("Sit with the pad resting just above your knees.", "Put the balls of your feet on the step.", "Push up onto your toes and pause.", "Lower slowly until your calves stretch."),
+        "Do not bounce at the bottom.",
+        Figure(Pose(at(38, 62), 0f, at(56, 54), at(60, 87), toe = -10f), Pose(at(38, 62), 0f, at(56, 52), at(59, 82), toe = 45f), lines = listOf(listOf(28, 67, 48, 67), listOf(36, 67, 36, 92), listOf(63, 91, 72, 91))),
+    ),
     // Push
     Exercise(
         "push_up", "Push-up", Move.PUSH, BOTH, Load.NONE, SegmentType.WEIGHTLIFTING, work(Muscle.CHEST, help = setOf(Muscle.TRICEPS, Muscle.DELTOIDS, Muscle.ABS)), 6, 15,
@@ -193,10 +231,22 @@ val EXERCISES: List<Exercise> = listOf(
         Figure(Pose(at(54, 63), -90f, at(28, 35), at(72, 90)), Pose(at(54, 63), -90f, at(33, 55), at(72, 90)), Prop.BARBELL, lines = listOf(listOf(12, 68, 60, 68), listOf(20, 68, 20, 92), listOf(52, 68, 52, 92))),
     ),
     Exercise(
+        "incline_dumbbell_press", "Incline dumbbell press", Move.PUSH, GYM, Load.DUMBBELLS, SegmentType.BENCH_PRESS, SEGMENT_MUSCLES.getValue(SegmentType.BENCH_PRESS), 8, 12,
+        listOf("Set the bench to a low slope, about a third of the way up.", "Hold the dumbbells above your shoulders with straight arms.", "Lower them to the sides of your upper chest.", "Press up and slightly together."),
+        "If your shoulders do most of the work, lower the slope.",
+        Figure(Pose(at(48, 66), -50f, at(29, 21), at(68, 90)), Pose(at(48, 66), -50f, at(38, 40), at(68, 90)), Prop.DUMBBELL, lines = listOf(listOf(21, 50, 45, 71), listOf(45, 71, 58, 71), listOf(32, 60, 32, 92), listOf(54, 71, 54, 92))),
+    ),
+    Exercise(
+        "cable_fly", "Cable fly", Move.PUSH, GYM, Load.MACHINE, SegmentType.WEIGHTLIFTING, work(Muscle.CHEST, help = setOf(Muscle.DELTOIDS)), 10, 15,
+        listOf("Stand between the cables with a handle in each hand.", "Open your arms wide with a small bend in your elbows.", "Bring your hands together in front of your chest, as if hugging a tree.", "Open slowly until your chest stretches."),
+        "The seated chest fly machine works the same way.",
+        Figure(Pose(at(50, 48), 0f, at(78, 26), at(56, 90)), Pose(at(50, 48), 0f, at(54, 36), at(56, 90)), Prop.GRIP, anchor = at(100, 12), front = true),
+    ),
+    Exercise(
         "chest_press", "Machine chest press", Move.PUSH, GYM, Load.MACHINE, SegmentType.BENCH_PRESS, SEGMENT_MUSCLES.getValue(SegmentType.BENCH_PRESS), 8, 12,
         listOf("Set the seat so the handles are level with your chest.", "Sit with your back flat against the pad.", "Push the handles forward until your arms are nearly straight.", "Come back slowly."),
         "Keep your shoulders down, away from your ears.",
-        Figure(Pose(at(34, 63), -5f, at(43, 46), at(55, 84)), Pose(at(34, 63), -5f, at(59, 43), at(55, 84)), Prop.GRIP, lines = listOf(listOf(25, 68, 48, 68), listOf(25, 68, 22, 28), listOf(36, 68, 36, 92))),
+        Figure(Pose(at(34, 63), -5f, at(43, 46), at(55, 84)), Pose(at(34, 63), -5f, at(59, 43), at(55, 84)), Prop.GRIP, lines = listOf(listOf(25, 68, 48, 68), listOf(25, 68, 22, 28), listOf(36, 68, 36, 92)), tempo = Tempo("Push", "Back slowly")),
     ),
     Exercise(
         "floor_press", "Dumbbell floor press", Move.PUSH, HOME, Load.DUMBBELLS, SegmentType.BENCH_PRESS, SEGMENT_MUSCLES.getValue(SegmentType.BENCH_PRESS), 8, 12,
@@ -208,7 +258,7 @@ val EXERCISES: List<Exercise> = listOf(
         "shoulder_press", "Dumbbell shoulder press", Move.PUSH, BOTH, Load.DUMBBELLS, SegmentType.SHOULDER_PRESS, SEGMENT_MUSCLES.getValue(SegmentType.SHOULDER_PRESS), 8, 12,
         listOf("Sit tall with a dumbbell at each shoulder.", "Brace your stomach.", "Press up until your arms are straight.", "Lower slowly back to your shoulders."),
         "If your lower back arches, use a lighter weight.",
-        Figure(Pose(at(40, 62), 0f, at(49, 31), at(61, 84)), Pose(at(40, 62), 0f, at(42, 8), at(61, 84)), Prop.DUMBBELL, lines = listOf(listOf(30, 67, 54, 67), listOf(30, 67, 30, 36), listOf(42, 67, 42, 92))),
+        Figure(Pose(at(40, 62), 0f, at(49, 31), at(61, 84)), Pose(at(40, 62), 0f, at(42, 8), at(61, 84)), Prop.DUMBBELL, lines = listOf(listOf(30, 67, 54, 67), listOf(30, 67, 30, 36), listOf(42, 67, 42, 92)), tempo = Tempo("Press up", "Lower slowly")),
     ),
     Exercise(
         "pike_push_up", "Pike push-up", Move.PUSH, HOME, Load.NONE, SegmentType.WEIGHTLIFTING, work(Muscle.DELTOIDS, help = setOf(Muscle.TRICEPS, Muscle.TRAPEZIUS)), 5, 12,
@@ -229,6 +279,18 @@ val EXERCISES: List<Exercise> = listOf(
         Figure(Pose(at(44, 48), 6f, at(59, 31), at(44, 90)), Pose(at(44, 48), 6f, at(52, 48), at(44, 90)), Prop.GRIP, lines = listOf(listOf(78, -6, 78, 92), listOf(62, -6, 78, -6)), anchor = at(62, -6)),
     ),
     Exercise(
+        "overhead_triceps", "Overhead triceps extension", Move.PUSH, BOTH, Load.DUMBBELL, SegmentType.DUMBBELL_TRICEPS_EXTENSION_TWO_ARM, SEGMENT_MUSCLES.getValue(SegmentType.DUMBBELL_TRICEPS_EXTENSION_TWO_ARM), 10, 15,
+        listOf("Hold one dumbbell overhead with both hands.", "Keep your elbows close to your head.", "Bend your elbows to lower it behind your head.", "Straighten your arms again."),
+        "Tighten your stomach so your lower back does not arch.",
+        Figure(Pose(at(48, 48), 0f, at(50, -6), at(48, 90)), Pose(at(48, 48), 0f, at(35, 10), at(48, 90)), Prop.DUMBBELL),
+    ),
+    Exercise(
+        "parallel_dip", "Dip", Move.PUSH, GYM, Load.NONE, SegmentType.WEIGHTLIFTING, work(Muscle.CHEST, Muscle.TRICEPS, help = setOf(Muscle.DELTOIDS)), 5, 12,
+        listOf("Hold yourself up on the bars with straight arms.", "Lean forward a little.", "Lower until your upper arms are level with the bars.", "Push up until your arms are straight."),
+        "An assisted dip machine takes some of your weight while you learn.",
+        Figure(Pose(at(48, 47), 6f, at(52, 48), at(33, 78), toe = 60f), Pose(at(42, 62), 18f, at(52, 48), at(27, 90), toe = 60f), lines = listOf(listOf(42, 50, 66, 50), listOf(62, 50, 62, 92))),
+    ),
+    Exercise(
         "bench_dip", "Bench dip", Move.PUSH, HOME, Load.NONE, SegmentType.WEIGHTLIFTING, work(Muscle.TRICEPS, help = setOf(Muscle.CHEST, Muscle.DELTOIDS)), 6, 12,
         listOf("Sit on the edge of a firm chair or bench, hands beside your hips.", "Slide forward so your hips are just off the edge.", "Bend your elbows and lower your hips.", "Push up until your arms are straight."),
         "Stop if the front of your shoulder hurts, and swap this out.",
@@ -239,19 +301,25 @@ val EXERCISES: List<Exercise> = listOf(
         "lat_pulldown", "Lat pull-down", Move.PULL, GYM, Load.MACHINE, SegmentType.LAT_PULL_DOWN, SEGMENT_MUSCLES.getValue(SegmentType.LAT_PULL_DOWN), 8, 12,
         listOf("Sit with your thighs under the pad.", "Hold the bar a little wider than your shoulders.", "Lean back slightly and pull the bar to your upper chest.", "Let it rise slowly until your arms are straight."),
         "Think of pulling your elbows down to your pockets.",
-        Figure(Pose(at(42, 63), -8f, at(48, 10), at(63, 84)), Pose(at(42, 63), -14f, at(46, 36), at(63, 84)), Prop.GRIP, lines = listOf(listOf(31, 68, 54, 68), listOf(42, 68, 42, 92), listOf(54, 55, 64, 55)), anchor = at(48, -12)),
+        Figure(Pose(at(42, 63), -8f, at(48, 10), at(63, 84)), Pose(at(42, 63), -14f, at(46, 36), at(63, 84)), Prop.GRIP, lines = listOf(listOf(31, 68, 54, 68), listOf(42, 68, 42, 92), listOf(54, 55, 64, 55)), anchor = at(48, -12), tempo = Tempo("Pull down", "Let it rise slowly")),
     ),
     Exercise(
         "cable_row", "Seated cable row", Move.PULL, GYM, Load.MACHINE, SegmentType.DUMBBELL_ROW, SEGMENT_MUSCLES.getValue(SegmentType.DUMBBELL_ROW), 8, 12,
         listOf("Sit with your feet on the plate and knees slightly bent.", "Hold the handle with straight arms.", "Pull it to your stomach and squeeze your shoulder blades.", "Reach forward again slowly."),
         "Keep your back still; let your arms do the moving.",
-        Figure(Pose(at(30, 71), 8f, at(60, 52), at(68, 68), toe = -75f), Pose(at(30, 71), -4f, at(39, 58), at(68, 68), toe = -75f), Prop.GRIP, lines = listOf(listOf(18, 76, 46, 76), listOf(30, 76, 30, 92), listOf(73, 56, 71, 78)), anchor = at(94, 58)),
+        Figure(Pose(at(30, 71), 8f, at(60, 52), at(68, 68), toe = -75f), Pose(at(30, 71), -4f, at(39, 58), at(68, 68), toe = -75f), Prop.GRIP, lines = listOf(listOf(18, 76, 46, 76), listOf(30, 76, 30, 92), listOf(73, 56, 71, 78)), anchor = at(94, 58), tempo = Tempo("Pull", "Reach forward slowly")),
     ),
     Exercise(
         "dumbbell_row", "One-arm dumbbell row", Move.PULL, BOTH, Load.DUMBBELL, SegmentType.DUMBBELL_ROW, SEGMENT_MUSCLES.getValue(SegmentType.DUMBBELL_ROW), 8, 12,
         listOf("Lean forward with one hand on a bench or chair.", "Keep your back flat, with the dumbbell hanging down.", "Pull it up to your hip.", "Lower until your arm is straight, then change sides."),
         "Do not twist your body to lift it.",
         Figure(Pose(at(36, 50), 75f, at(60, 71), at(38, 90), farHand = at(72, 66), farFoot = at(30, 90)), Pose(at(36, 50), 75f, at(49, 51), at(38, 90), farHand = at(72, 66), farFoot = at(30, 90)), Prop.DUMBBELL, lines = listOf(listOf(64, 69, 94, 69), listOf(68, 69, 68, 92), listOf(90, 69, 90, 92))), eachSide = true,
+    ),
+    Exercise(
+        "barbell_row", "Barbell row", Move.PULL, GYM, Load.BARBELL, SegmentType.DUMBBELL_ROW, SEGMENT_MUSCLES.getValue(SegmentType.DUMBBELL_ROW), 8, 12,
+        listOf("Hold the bar a little wider than your knees.", "Bend at your hips until your chest faces the floor, back flat.", "Pull the bar to your stomach.", "Lower it with control."),
+        "If your back rounds or you jerk the bar, use less weight.",
+        Figure(Pose(at(35, 53), 62f, at(59, 68), at(44, 90)), Pose(at(35, 53), 62f, at(48, 54), at(44, 90)), Prop.BARBELL),
     ),
     Exercise(
         "band_row", "Band row", Move.PULL, HOME, Load.BAND, SegmentType.WEIGHTLIFTING, work(Muscle.UPPER_BACK, help = setOf(Muscle.BICEPS, Muscle.TRAPEZIUS)), 10, 15,
@@ -283,12 +351,18 @@ val EXERCISES: List<Exercise> = listOf(
         "If you have to swing, use less weight.",
         Figure(STAND, Pose(at(48, 48), 0f, at(59, 26), at(48, 90)), Prop.DUMBBELL),
     ),
+    Exercise(
+        "hammer_curl", "Hammer curl", Move.PULL, BOTH, Load.DUMBBELLS, SegmentType.ARM_CURL, SEGMENT_MUSCLES.getValue(SegmentType.ARM_CURL), 10, 15,
+        listOf("Stand with a dumbbell in each hand, palms facing each other.", "Keep your elbows by your sides.", "Curl up without turning your hands.", "Lower slowly."),
+        "Keep your wrists straight, as if holding a hammer.",
+        Figure(STAND, Pose(at(48, 48), 0f, at(59, 26), at(48, 90)), Prop.DUMBBELL),
+    ),
     // Hips and back
     Exercise(
         "dumbbell_rdl", "Dumbbell Romanian deadlift", Move.HINGE, BOTH, Load.DUMBBELLS, SegmentType.DEADLIFT, SEGMENT_MUSCLES.getValue(SegmentType.DEADLIFT), 8, 12,
         listOf("Stand holding the dumbbells in front of your thighs.", "Bend your knees slightly and keep them there.", "Push your hips back, sliding the weights down your legs.", "When the backs of your legs feel tight, push your hips forward to stand."),
         "Keep your back flat. Stop lowering when it wants to round.",
-        Figure(STAND, Pose(at(33, 52), 72f, at(56, 71), at(44, 90)), Prop.DUMBBELL),
+        Figure(STAND, Pose(at(33, 52), 72f, at(56, 71), at(44, 90)), Prop.DUMBBELL, tempo = lowerFirst("Hips back slowly", "Stand up")),
     ),
     Exercise(
         "deadlift", "Barbell deadlift", Move.HINGE, GYM, Load.BARBELL, SegmentType.DEADLIFT, SEGMENT_MUSCLES.getValue(SegmentType.DEADLIFT), 5, 8,
@@ -300,7 +374,7 @@ val EXERCISES: List<Exercise> = listOf(
         "hip_thrust", "Barbell hip thrust", Move.HINGE, GYM, Load.BARBELL, SegmentType.HIP_THRUST, SEGMENT_MUSCLES.getValue(SegmentType.HIP_THRUST), 8, 12,
         listOf("Sit on the floor with your upper back against a bench.", "Roll a padded bar over your hips and bend your knees.", "Push through your heels until your hips are level with your chest.", "Squeeze, then lower slowly."),
         "Keep your chin tucked; do not arch your lower back.",
-        Figure(Pose(at(46, 77), -53f, at(46, 75), at(70, 90)), Pose(at(51, 61), -90f, at(49, 58), at(70, 90)), Prop.BARBELL, PropAt.HIP, listOf(listOf(4, 66, 30, 66), listOf(8, 66, 8, 92), listOf(27, 66, 27, 92))),
+        Figure(Pose(at(46, 77), -53f, at(46, 75), at(70, 90)), Pose(at(51, 61), -90f, at(49, 58), at(70, 90)), Prop.BARBELL, PropAt.HIP, listOf(listOf(4, 66, 30, 66), listOf(8, 66, 8, 92), listOf(27, 66, 27, 92)), tempo = Tempo("Lift", "Lower slowly", pause = "Squeeze")),
     ),
     Exercise(
         "glute_bridge", "Glute bridge", Move.HINGE, HOME, Load.NONE, SegmentType.HIP_THRUST, SEGMENT_MUSCLES.getValue(SegmentType.HIP_THRUST), 12, 20,
@@ -343,7 +417,7 @@ val EXERCISES: List<Exercise> = listOf(
         "plank", "Plank", Move.CORE, BOTH, Load.NONE, SegmentType.PLANK, SEGMENT_MUSCLES.getValue(SegmentType.PLANK), 20, 60,
         listOf("Rest on your forearms with elbows under your shoulders.", "Step your feet back.", "Make a straight line from head to heels.", "Tighten your stomach and keep breathing."),
         "Stop when your hips start to drop.",
-        Figure(Pose(at(47, 86), 70f, at(88, 90), at(3, 88), toe = 60f), Pose(at(47, 81), 80f, at(88, 90), at(3, 88), toe = 60f)), timed = true,
+        Figure(Pose(at(47, 86), 70f, at(88, 90), at(3, 88), toe = 60f), Pose(at(47, 81), 80f, at(88, 90), at(3, 88), toe = 60f), tempo = Tempo("Lift", "Rest", Hard.OUT, "Hold and breathe", 900, 4000, 900)), timed = true,
     ),
     Exercise(
         "side_plank", "Side plank", Move.CORE, BOTH, Load.NONE, SegmentType.PLANK, SEGMENT_MUSCLES.getValue(SegmentType.PLANK), 15, 45,
@@ -385,7 +459,7 @@ val EXERCISES: List<Exercise> = listOf(
         "farmers_carry", "Farmer's carry", Move.CORE, BOTH, Load.DUMBBELLS, SegmentType.WEIGHTLIFTING, work(Muscle.FOREARM, Muscle.TRAPEZIUS, help = setOf(Muscle.ABS, Muscle.OBLIQUES)), 20, 45,
         listOf("Pick up a heavy dumbbell in each hand.", "Stand tall with your shoulders down.", "Walk with short, steady steps.", "Put the weights down with a flat back."),
         "Turn around if you run out of room.",
-        Figure(Pose(at(50, 50), 2f, at(54, 51), at(62, 89), farFoot = at(38, 88)), Pose(at(50, 50), 2f, at(50, 51), at(38, 88), farFoot = at(62, 89)), Prop.DUMBBELL), timed = true,
+        Figure(Pose(at(50, 50), 2f, at(54, 51), at(62, 89), farFoot = at(38, 88)), Pose(at(50, 50), 2f, at(50, 51), at(38, 88), farFoot = at(62, 89)), Prop.DUMBBELL, tempo = Tempo("Walk tall", "Walk tall", Hard.ALL, "Walk tall", 800, 0, 800, walk = true)), timed = true,
     ),
 )
 

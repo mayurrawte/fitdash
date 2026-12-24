@@ -1,5 +1,14 @@
 package app.fitdash.ui.pages
 
+import app.fitdash.ui.findExercises
+import app.fitdash.ui.components.StripCard
+import app.fitdash.metrics.EXERCISES
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
 import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.activity.compose.BackHandler
@@ -24,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -93,18 +103,21 @@ private const val KG_PER_LB = 0.45359237
 fun WorkoutScreen(store: WorkoutStore, onFinished: (LoggedWorkout, Place) -> Unit, onClose: () -> Unit) {
     val active by store.active.collectAsState()
     var summary by remember { mutableStateOf<LoggedWorkout?>(null) }
+    var guide by rememberSaveable { mutableStateOf(false) }
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().background(Palette.Background)) {
         ThemedBackground()
-        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding().then(if (guide) Modifier.clearAndSetSemantics {} else Modifier)) {
             val a = active
             val done = summary
             when {
                 done != null -> Summary(done, onClose)
-                a != null -> Live(a, store, onClose) { store.finish(Instant.now())?.let { summary = it; onFinished(it, a.place) } ?: onClose() }
-                else -> Choose(store, onClose)
+                a != null -> Live(a, store, { guide = true }, onClose) { store.finish(Instant.now())?.let { summary = it; onFinished(it, a.place) } ?: onClose() }
+                else -> Choose(store, { guide = true }, onClose)
             }
         }
+        // Drawn over a workout under way, so its timers keep running.
+        if (guide) Guide(active?.place) { guide = false }
     }
 }
 
@@ -126,7 +139,7 @@ private fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = M
 }
 
 @Composable
-private fun Choose(store: WorkoutStore, onClose: () -> Unit) {
+private fun Choose(store: WorkoutStore, onGuide: () -> Unit, onClose: () -> Unit) {
     val log by store.log.collectAsState()
     val swaps by store.swaps.collectAsState()
     // Opens on the place used last time.
@@ -163,6 +176,14 @@ private fun Choose(store: WorkoutStore, onClose: () -> Unit) {
             }
             Row(Modifier.padding(horizontal = Space.l)) {
                 Pill(if (other) "Back to ${next.name}" else "Do ${PLANS.first { it.place == place && it.id != next.id }.name} instead", Palette.Text, Palette.Divider, { other = !other }, Modifier.weight(1f))
+            }
+            StripCard(onGuide, "Exercise guide") {
+                Icon(NavIcons.strength, null, Modifier.size(22.dp), tint = Palette.Accent)
+                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                    Text("Exercise guide", style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = Palette.Text)
+                    Text("How to do ${EXERCISES.size} exercises, from bench press to plank", style = Type.secondary, color = Palette.Muted)
+                }
+                Icon(NavIcons.chevronRight, null, Modifier.size(16.dp), tint = Palette.Faint)
             }
             Text(
                 "Tap an exercise to see how to do it. Two or three days a week is plenty, with a day off in between. Walk or march on the spot for five minutes first.",
@@ -215,16 +236,58 @@ private fun Steps(e: Exercise) {
     Text(e.tip, Modifier.padding(top = Space.m), style = Type.body, color = Palette.Muted)
 }
 
+// Every exercise, for looking up a lift or a machine you have come across.
+@Composable
+private fun Guide(at: Place?, onClose: () -> Unit) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableIntStateOf(if (at == null) 0 else at.ordinal + 1) }
+    var showing by remember { mutableStateOf<Exercise?>(null) }
+    val found = findExercises(query, Place.entries.getOrNull(filter - 1))
+    BackHandler(onBack = onClose)
+    Box(Modifier.fillMaxSize().background(Palette.Background).pointerInput(Unit) {}) {
+        ThemedBackground()
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            TopRow("Exercise guide", onClose)
+            OutlinedTextField(
+                query, { query = it.take(40) }, Modifier.fillMaxWidth().padding(horizontal = Space.l).padding(bottom = Space.m),
+                placeholder = { Text("Bench press, chest, machine", style = Type.body, color = Palette.Faint) },
+                textStyle = Type.body, singleLine = true, colors = fieldColours(),
+            )
+            SegmentedControl(listOf("All") + Place.entries.map { it.label }, filter, { filter = it })
+            LazyColumn(Modifier.weight(1f).padding(top = Space.m), contentPadding = PaddingValues(bottom = Space.xl)) {
+                if (found.isEmpty()) item { Text("Nothing found. Try the muscle, such as chest or legs.", Modifier.padding(horizontal = Space.xl, vertical = Space.l), style = Type.body, color = Palette.Muted) }
+                found.groupBy { it.move }.forEach { (move, list) ->
+                    item(key = move.name) { Text(move.label, Modifier.padding(horizontal = Space.xl).padding(top = Space.l, bottom = Space.s), style = Type.label, color = Palette.Muted) }
+                    items(list, key = { it.id }) { e ->
+                        Row(Modifier.fillMaxWidth().tappable({ showing = e }, "How to do it").padding(horizontal = Space.xl, vertical = Space.xs), verticalAlignment = Alignment.CenterVertically) {
+                            ExerciseFigure(e, Modifier.size(64.dp))
+                            Column(Modifier.weight(1f).padding(start = Space.m)) {
+                                Text(e.name, style = Type.body.copy(fontWeight = FontWeight.Medium), color = Palette.Text)
+                                Text("${muscleList(e.work.primary).replaceFirstChar { it.uppercase() }} · ${loadText(e.load).lowercase()}", style = Type.secondary, color = Palette.Muted)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    showing?.let { HowTo(it) { showing = null } }
+}
+
 private fun muscleList(muscles: Set<Muscle>) = muscles.joinToString { muscleName(it).lowercase() }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HowTo(e: Exercise, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = LocalTheme.current.bgMid) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = LocalTheme.current.bgMid) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Space.xl).padding(bottom = Space.xxl)) {
             Text(e.name, style = Type.value, color = Palette.Text)
             Text("Works: ${muscleList(e.work.primary)}", Modifier.padding(top = Space.xs), style = Type.secondary, color = Palette.Muted)
-            ExerciseFigure(e, Modifier.fillMaxWidth().height(240.dp).padding(vertical = Space.m))
+            Text(
+                "${loadText(e.load)} · ${e.places.joinToString(" or ") { it.label.lowercase() }} · ${e.sets} sets of ${e.low}–${amountText(e, e.high)}",
+                Modifier.padding(top = Space.xs), style = Type.secondary, color = Palette.Muted,
+            )
+            ExerciseFigure(e, Modifier.fillMaxWidth().height(270.dp).padding(vertical = Space.m), large = true)
             Steps(e)
             BodyMap(
                 e.work.secondary.associateWith { 0.35f } + e.work.primary.associateWith { 1f },
@@ -236,7 +299,7 @@ private fun HowTo(e: Exercise, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun Live(a: ActiveWorkout, store: WorkoutStore, onClose: () -> Unit, onFinish: () -> Unit) {
+private fun Live(a: ActiveWorkout, store: WorkoutStore, onGuide: () -> Unit, onClose: () -> Unit, onFinish: () -> Unit) {
     val log by store.log.collectAsState()
     val e = exercise(a.exercises[a.index])!!
     val done = a.sets.filter { it.exercise == e.id }
@@ -311,7 +374,7 @@ private fun Live(a: ActiveWorkout, store: WorkoutStore, onClose: () -> Unit, onF
                     Text(e.name, style = Type.value, color = Palette.Text)
                     if (last.isNotEmpty()) Text("Last time: ${setsText(e, last, lb)}", Modifier.padding(top = Space.xs), style = Type.secondary, color = Palette.Muted)
                     if (target.better) Text("Today, try ${listOfNotNull(target.kg?.let { formatLift(it, lb) }, amountText(e, target.amount)).joinToString(" × ")}.", Modifier.padding(top = Space.xs), style = Type.secondary, color = Palette.Accent)
-                    ExerciseFigure(e, Modifier.fillMaxWidth().height(200.dp).padding(vertical = Space.s))
+                    ExerciseFigure(e, Modifier.fillMaxWidth().height(230.dp).padding(vertical = Space.s), large = true)
                     val weighted = e.load != Load.NONE && e.load != Load.BAND
                     if (held != null) {
                         val left = (holdSeconds - held).coerceAtLeast(0)
@@ -339,6 +402,7 @@ private fun Live(a: ActiveWorkout, store: WorkoutStore, onClose: () -> Unit, onF
                     if (a.index > 0) Pill("Previous", Palette.Text, Palette.Divider, { store.setActive(a.copy(index = a.index - 1, restUntil = null)) }, Modifier.weight(1f))
                     if (a.index < a.exercises.lastIndex) Pill("Skip to next", Palette.Text, Palette.Divider, { store.setActive(a.copy(index = a.index + 1, restUntil = null)) }, Modifier.weight(1f))
                 }
+                Row(Modifier.padding(horizontal = Space.l)) { Pill("Exercise guide", Palette.Text, Palette.Divider, onGuide, Modifier.weight(1f)) }
                 a.exercises.getOrNull(a.index + 1)?.let { Text("After this: ${exercise(it)!!.name.lowercase()}", Modifier.padding(horizontal = Space.xl), style = Type.body, color = Palette.Muted) }
             }
             val complete = done.size >= e.sets

@@ -1,5 +1,7 @@
 package app.fitdash.ui
 
+import app.fitdash.metrics.EXERCISES
+import app.fitdash.metrics.Place
 import app.fitdash.metrics.Exercise
 import app.fitdash.metrics.Load
 import app.fitdash.metrics.ownExercise
@@ -470,6 +472,16 @@ fun muscleName(m: Muscle): String = when (m) {
     Muscle.CALVES -> "Calves"
 }
 
+// Finds "push up", "pushup" and "Push-up" alike, and also by muscle or equipment.
+fun findExercises(query: String, place: Place?): List<Exercise> {
+    val plain = { text: String -> text.lowercase().filter { it.isLetter() } }
+    val words = query.split(' ').map(plain).filter { it.isNotEmpty() }
+    return EXERCISES.filter { e ->
+        val text = plain((listOf(e.name, e.move.label, loadText(e.load)) + e.work.primary.map(::muscleName)).joinToString(""))
+        (place == null || place in e.places) && words.all { it in text }
+    }
+}
+
 fun segmentName(type: Int): String = when (type) {
     SegmentType.ARM_CURL, SegmentType.DUMBBELL_CURL_LEFT_ARM, SegmentType.DUMBBELL_CURL_RIGHT_ARM -> "Curl"
     SegmentType.BACK_EXTENSION -> "Back extension"
@@ -504,7 +516,7 @@ fun segmentName(type: Int): String = when (type) {
 }
 
 fun loadText(load: Load): String = when (load) {
-    Load.NONE -> "No equipment"
+    Load.NONE -> "Bodyweight"
     Load.DUMBBELLS -> "Two dumbbells"
     Load.DUMBBELL -> "One weight"
     Load.BARBELL -> "Barbell"

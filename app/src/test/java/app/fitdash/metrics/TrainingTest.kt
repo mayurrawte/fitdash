@@ -10,6 +10,7 @@ import app.fitdash.settings.LoggedSet
 import app.fitdash.settings.LoggedWorkout
 import app.fitdash.settings.WorkoutStore
 import app.fitdash.settings.parseRoutine
+import app.fitdash.ui.findExercises
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -62,6 +63,27 @@ class TrainingTest {
             assertEquals(e.id, 21f, length(s.knee, s.foot), 0.1f)
             for (p in listOf(s.head, s.hand, s.foot, s.farFoot, s.farHand)) assertTrue("${e.id} $p", p.x in -3f..103f && p.y in -8f..97f)
         }
+    }
+
+    @Test fun gymPlansMoveAtLiftingPaceWithTheWorkOnTheHardPart() {
+        for (id in PLANS.filter { it.place == Place.GYM }.flatMap { it.exercises }) assertTrue(id, exercise(id)!!.figure.tempo.out.isNotEmpty())
+        val squat = exercise("goblet_squat")!!.figure.tempo
+        assertEquals(Beat(0f, "Lower slowly", 0f, false), beat(squat, 0))
+        assertEquals("Pause", beat(squat, 2300).cue)
+        assertEquals(1f, beat(squat, 2300).at, 0f)
+        assertEquals("Push up", beat(squat, 3300).cue)
+        assertTrue(beat(squat, 3300).effort > 0.9f)
+        assertEquals("loops", beat(squat, 100), beat(squat, 100 + 4200))
+        assertEquals(1f, beat(exercise("chest_press")!!.figure.tempo, 1200).effort, 0f)
+    }
+
+    @Test fun theGuideFindsExercisesHoweverTheyAreTyped() {
+        for (q in listOf("pushup", "push up", "Push-up", "PUSH")) assertTrue(q, findExercises(q, null).any { it.id == "push_up" })
+        assertEquals(setOf("dumbbell_bench", "barbell_bench"), findExercises("bench press", null).map { it.id }.toSet())
+        assertTrue(findExercises("chest machine", Place.GYM).any { it.id == "chest_press" })
+        assertTrue(findExercises("machine", Place.HOME).isEmpty())
+        assertEquals(EXERCISES, findExercises(" ", null))
+        assertTrue(findExercises("swimming", null).isEmpty())
     }
 
     // The record's constructor throws on overlapping sets, sets outside the session and types it does not allow.
