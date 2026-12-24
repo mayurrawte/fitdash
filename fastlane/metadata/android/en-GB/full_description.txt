@@ -1,6 +1,6 @@
 fitdash is a calm, private dashboard for the data your watch, ring or phone already writes to Health Connect. Open it, see how you are doing today, and get on with your day.
 
-There is no account to create and your records stay on your phone. Coming soon: Premium, a short written brief each morning; only that day's numbers will be sent to write it.
+There is no account to create and your records stay on your phone. Coming soon: Premium, a short written brief on the mornings you ask for one.
 
 WHAT YOU GET
 
@@ -9,10 +9,12 @@ Four swipeable pages:
 - Today: a recovery score in a single glance, with sleep, recovery and movement shown against your own recent baseline. HRV, resting heart rate and overnight vitals are shown against your normal range, with a short suggestion for the day.
 - Sleep: last night's score, total time asleep, time in bed, stages and overnight heart rate.
 - Activity: steps against your goal, an hourly steps chart, distance, calories and active minutes.
-- Trends: week, month and six-month views of recovery, sleep, steps, resting heart rate and HRV, plus Body and Heart sections for anything else Health Connect holds for you, such as weight, blood pressure or VO2 max.
+- Trends: week, month and six-month views of recovery, sleep, steps, resting heart rate and HRV, plus Body and Heart sections for anything else Health Connect holds for you, such as weight, body fat or VO2 max.
 
 Also included:
 
+- Workouts: pick gym or home and get five exercises, with sets, rest timer and what to lift next time.
+- Exercise guide: 54 exercises with moving figures, steps and the muscles they work.
 - Day picker: look back at any recent day.
 - Three looks: Calm, Night and Bold, or Auto to follow your phone.
 - Morning summary: one notification once last night's sleep has synced.
@@ -26,18 +28,18 @@ Also included:
 
 PRIVACY
 
-- Internet is used only for Google Play billing and, with Premium (coming soon), to send the day's numbers (never your name or raw records) for your morning brief.
-- No account, no sign-in, no server.
-- fitdash writes only what you enter yourself (water, height, sleep, protein and caffeine) and, in Phone only mode, the steps your phone counts. It never changes or deletes any other data.
+- Internet is used only for Google Play billing and, with Premium (coming soon), to send a summary of your last 7 days (never your name or raw records) to our server and Anthropic's Claude AI, which writes your brief.
+- No account and no sign-in.
+- fitdash writes only what you enter yourself (water, height, sleep), the workouts you do in it and, in Phone only mode, the steps your phone counts. It never changes or deletes any other data.
 - No analytics, advertising, crash reporting or trackers.
-- Data only leaves your phone when you choose to share it. Ask AI and Share day use the standard Android share sheet, and you choose the destination each time. The summary and image contain health metrics, so the app you pick handles them under its own privacy policy.
+- Apart from that brief, data leaves your phone only when you share it. Ask AI and Share day use the Android share sheet. They contain health metrics, so the app you pick handles them under its own privacy policy.
 - So it opens instantly, fitdash keeps a copy of the data it last read from Health Connect in its private app storage. Other apps can't read it, backup is off, and clearing storage or uninstalling removes it.
 
 You can read the privacy policy at https://mayurrawte.is-a.dev/fitdash/privacy.html
 
 OPEN SOURCE
 
-fitdash is free software under the GPL-3.0 licence. The full source code, including the build and release workflow, is public on GitHub at github.com/mayurrawte/fitdash, so you can check for yourself what the app does.
+fitdash is free software under the GPL-3.0 licence. The full source code is public at github.com/mayurrawte/fitdash, so you can check what the app does.
 
 WORKS WITH YOUR DEVICE
 
