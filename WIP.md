@@ -10,6 +10,12 @@ Checked on an emulator with demo data (menu rows, guide from the menu, Today str
 
 Released 27 Dec: `main` and tag v0.14.1 pushed, GitHub release public, code 20 live on Play internal testing. Code 20 for production (full rollout) and Closed testing - Alpha, the store description and the Health apps form were submitted for review the same evening; managed publishing is off, so they go live on approval. The Health apps form still asks about the three types while codes 11 and 18 are active, so those answers now say the permission was removed in code 20. Data safety still says no data is collected (15 Oct); true while Premium is not on sale, so update it before Premium launches. Trader status is due by February 2027.
 
+27 Dec, late: Play's quick checks passed and all four changes are in review (Google says usually up to 7 days). Do not edit the listing or forms until it answers.
+
+The Pixel now runs the GitHub 0.14.1 APK, installed over USB after Mayur uninstalled the Play 0.13.0. It opened to the welcome screen; nothing else is checked. Play cannot update it (different signature): moving to the Play build means uninstalling, which clears settings, routine and workouts. Mayur's Google account joined the internal test, but Play was still removing it from the closed test and showed no Install button at 11:23 PM.
+
+Open: check the rest alert's sound and vibration with the screen off on the Pixel; import the routine again under Settings › Routine (copy on the Mac in Documents, `fitdash-routine.json`, age not checked).
+
 ## 24 Dec 2026: v0.14.0 (code 19), workouts, exercise guide and rest alert
 
 Gym or home, five exercises (legs, push, pull, hips and back, core), swaps, moving figures with steps, set and rest timer, next target from last time, muscle map, routine tick, saved to Health Connect as strength training. 54 exercises in `metrics/Exercises.kt`; plans and progression in `metrics/Training.kt`; `settings/WorkoutStore.kt` keeps `workouts.json`, including a workout under way. Figures and steps are our own: free-exercise-db's images are not public domain.
