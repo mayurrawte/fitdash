@@ -4,7 +4,11 @@
 
 Mayur could not find the exercise help. Now: Menu has Workouts and Exercise guide rows, and Today shows the Exercise guide strip on days when no workout is offered (after training, rest days). `ExerciseGuide` and `GuideCard` in `WorkoutScreen.kt` are public so `PagerScreen` can open the guide without the Workout screen.
 
-Checked on an emulator with demo data (menu rows, guide from the menu, Today strip after a finished workout). Not on a phone. Local only: not pushed, not tagged, not uploaded. Release after 0.14.0 is live and `main` is fast-forwarded to `workout`.
+Checked on an emulator with demo data (menu rows, guide from the menu, Today strip after a finished workout). Not on a phone. Local only: not pushed, not tagged, not uploaded.
+
+**Replaces 0.14.0, which Play rejected on 25 Dec** (Health Connect, Excessive Data Access: ElevationGained, FloorsClimbed, SkinTemperature; the reviewer could not find them in the app, likely because their tiles only show when there is data). 27 Dec: the Play manifest now removes all three; the GitHub build keeps them. On Play the morning alert uses resting heart rate and breathing rate only. 341 Play unit tests pass and the unsigned bundle no longer lists them.
+
+Next: push and tag v0.14.1 so CI signs the AAB, take the three types out of the Health apps declaration, put code 20 in the production release instead of code 19, then submit. Do not resubmit code 19. `changelogs/20.txt` covers workouts too, since production users come from 0.13.0.
 
 ## 24 Dec 2026: v0.14.0 (code 19), workouts, exercise guide and rest alert
 
@@ -16,7 +20,7 @@ Checked on an emulator: whole gym workout, restart mid-workout, Calm, Night at 1
 
 On Play internal testing since 24 Dec, 12:34 PM; no tag or GitHub release yet. v0.13.0 is live in Play production.
 
-Production release (full rollout), new store description and Health apps form sent to Play for review together on 24 Dec; managed publishing is off, so they go live on approval. After that: tag v0.14.0 and fast-forward `main`. Rest alert sound and vibration are still unchecked on a real phone. If a watch records the same session, both show in the list; overlapping minutes count once.
+Production release (full rollout), new store description and Health apps form sent to Play for review together on 24 Dec; rejected on 25 Dec, see 0.14.1 above. Rest alert sound and vibration are still unchecked on a real phone. If a watch records the same session, both show in the list; overlapping minutes count once.
 
 ## 23 Dec 2026: v0.13.0 (code 18) prepared on `next-0.13`, not pushed or tagged
 

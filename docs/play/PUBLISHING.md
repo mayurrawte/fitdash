@@ -102,7 +102,6 @@ Sleep and recovery
 - Heart rate: finds the lowest overnight heart rate shown on the Sleep page, and estimates resting heart rate when the device does not record it.
 - Oxygen saturation: shown in the Overnight vitals section of the Sleep page.
 - Respiratory rate: shown in the Overnight vitals section of the Sleep page.
-- Skin temperature: shown as a change from baseline in the Overnight vitals section of the Sleep page.
 
 Activity
 - Steps: shows daily steps, the hourly steps chart and goal progress on Today and Activity, and weekly steps in Trends.
@@ -118,10 +117,10 @@ Background read (READ_HEALTH_DATA_IN_BACKGROUND)
 - Off by default. Only requested when the user turns on Settings › Background refresh. Used every two hours to refresh the on-device cache and the home-screen widget so they show last night's sleep and today's steps without opening the app. Nothing is transmitted.
 
 Other data tiles (shown only if you have data, as a tile in the Other data section of Trends, and included in the Ask AI summary)
-- Weight, Body fat, VO2 max, Floors climbed, Active calories: each shown as a tile with its latest value and trend.
-- Height, Body temperature, Hydration, Elevation gained: each shown as a plain tile with its latest value and trend.
+- Weight, Body fat, VO2 max, Active calories: each shown as a tile with its latest value and trend.
+- Height, Body temperature, Hydration: each shown as a plain tile with its latest value and trend.
 
-The Play build declares exactly these 20 read permissions, plus READ_HEALTH_DATA_HISTORY, READ_HEALTH_DATA_IN_BACKGROUND and the two write permissions. `app/src/play/AndroidManifest.xml` removes the other 11 (blood glucose, blood pressure, nutrition, basal body temperature, bone mass, body water mass, lean body mass, basal metabolic rate, wheelchair pushes, power, speed), and the app only requests and shows data types whose permission is declared. The GitHub APK requests all 31.
+The Play build declares exactly these 17 read permissions, plus READ_HEALTH_DATA_HISTORY, READ_HEALTH_DATA_IN_BACKGROUND and five write permissions (hydration, height, sleep, steps, exercise). `app/src/play/AndroidManifest.xml` removes the other 14 (blood glucose, blood pressure, nutrition, basal body temperature, bone mass, body water mass, lean body mass, basal metabolic rate, wheelchair pushes, power, speed, floors climbed, elevation gained, skin temperature), and the app only requests and shows data types whose permission is declared. The GitHub APK requests all 31.
 
 Also provide the privacy policy link (step 9) and a short screen recording of the permission prompt if asked.
 
