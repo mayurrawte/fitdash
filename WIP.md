@@ -4,11 +4,11 @@
 
 Mayur could not find the exercise help. Now: Menu has Workouts and Exercise guide rows, and Today shows the Exercise guide strip on days when no workout is offered (after training, rest days). `ExerciseGuide` and `GuideCard` in `WorkoutScreen.kt` are public so `PagerScreen` can open the guide without the Workout screen.
 
-Checked on an emulator with demo data (menu rows, guide from the menu, Today strip after a finished workout). Not on a phone. Local only: not pushed, not tagged, not uploaded.
+Checked on an emulator with demo data (menu rows, guide from the menu, Today strip after a finished workout). Not on a phone.
 
 **Replaces 0.14.0, which Play rejected on 25 Dec** (Health Connect, Excessive Data Access: ElevationGained, FloorsClimbed, SkinTemperature; the reviewer could not find them in the app, likely because their tiles only show when there is data). 27 Dec: the Play manifest now removes all three; the GitHub build keeps them. On Play the morning alert uses resting heart rate and breathing rate only. 341 Play unit tests pass and the unsigned bundle no longer lists them.
 
-Next: push and tag v0.14.1 so CI signs the AAB, take the three types out of the Health apps declaration, put code 20 in the production release instead of code 19, then submit. Do not resubmit code 19. `changelogs/20.txt` covers workouts too, since production users come from 0.13.0.
+Released 27 Dec: `main` and tag v0.14.1 pushed, GitHub release public, code 20 live on Play internal testing. Code 20 for production (full rollout) and Closed testing - Alpha, the store description and the Health apps form were submitted for review the same evening; managed publishing is off, so they go live on approval. The Health apps form still asks about the three types while codes 11 and 18 are active, so those answers now say the permission was removed in code 20. Data safety still says no data is collected (15 Oct); true while Premium is not on sale, so update it before Premium launches. Trader status is due by February 2027.
 
 ## 24 Dec 2026: v0.14.0 (code 19), workouts, exercise guide and rest alert
 
